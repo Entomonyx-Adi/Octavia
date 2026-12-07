@@ -58,6 +58,12 @@ import com.adishura.octavia.ui.components.RepoStats
 import com.adishura.octavia.ui.components.Tag
 import com.adishura.octavia.ui.components.openUrl
 import com.adishura.octavia.ui.components.rememberLoad
+import com.adishura.octavia.ui.components.Load
+import com.adishura.octavia.ui.components.PullState
+import com.adishura.octavia.ui.components.PullRefreshBox
+import com.adishura.octavia.ui.components.rememberPullState
+import com.adishura.octavia.ui.components.keepingLast
+import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,9 +79,16 @@ fun RepoScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var reload by rememberSaveable { mutableIntStateOf(0) }
-    val repo = rememberLoad("repo", owner, name, reload) { gh.repo(owner, name) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var path by rememberSaveable { mutableStateOf("") }
+    // Everything on this page reloads together on pull-to-refresh; old content stays until new arrives.
+    val (repo, repoBusy) = rememberLoad("repo", owner, name, reload) { gh.repo(owner, name) }.keepingLast()
+    val (readme, readmeBusy) = rememberLoad("readme", owner, name, reload) { gh.readmeHtml(owner, name) }.keepingLast()
+    val (files, filesBusy) = rememberLoad("files", owner, name, path, reload) { gh.contents(owner, name, path) }.keepingLast()
+    val refreshing = repoBusy || (tab == 0 && readmeBusy) || (tab == 1 && filesBusy)
     var starred by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(owner, name) { starred = runCatching { gh.isStarred(owner, name) }.getOrNull() }
+    LaunchedEffect(owner, name, reload) { starred = runCatching { gh.isStarred(owner, name) }.getOrNull() }
+    val pull = rememberPullState()
 
     Scaffold(
         topBar = {
@@ -103,15 +116,25 @@ fun RepoScreen(
             )
         },
     ) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad)) {
-            LoadView(repo, { reload++ }) { r ->
-                var tab by rememberSaveable { mutableIntStateOf(0) }
-                RepoHeader(r, onUser)
-                PrimaryTabRow(selectedTabIndex = tab) {
-                    Tab(tab == 0, { tab = 0 }, text = { Text("README") })
-                    Tab(tab == 1, { tab = 1 }, text = { Text("Files") })
+        PullRefreshBox(
+            refreshing = refreshing,
+            onRefresh = { reload++ },
+            state = pull,
+            modifier = Modifier.fillMaxSize().padding(pad),
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                LoadView(repo, { reload++ }) { r ->
+                    // The header scrolls (by zero) so a pull on it also reaches the refresh box.
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        RepoHeader(r, onUser)
+                    }
+                    PrimaryTabRow(selectedTabIndex = tab) {
+                        Tab(tab == 0, { tab = 0 }, text = { Text("README") })
+                        Tab(tab == 1, { tab = 1 }, text = { Text("Files") })
+                    }
+                    if (tab == 0) ReadmeTab(r, readme, pull)
+                    else FilesTab(r, files, path, { path = it }, { reload++ }) { onFile(r, it) }
                 }
-                if (tab == 0) ReadmeTab(r) else FilesTab(r) { onFile(r, it) }
             }
         }
     }
@@ -134,12 +157,13 @@ private fun RepoHeader(repo: Repo, onUser: (String) -> Unit) {
             Spacer(Modifier.size(6.dp))
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
-        if (repo.topics.isNotEmpty() || repo.license?.spdx != null) {
+        val license = repo.license?.let { l -> l.spdx?.takeIf { it != "NOASSERTION" } ?: l.name }
+        if (repo.topics.isNotEmpty() || license != null) {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                repo.license?.spdx?.takeIf { it != "NOASSERTION" }?.let { AssistChip(onClick = {}, label = { Text(it) }) }
+                license?.let { AssistChip(onClick = {}, label = { Text(it) }) }
                 repo.topics.take(8).forEach { AssistChip(onClick = {}, label = { Text(it) }) }
             }
         }
@@ -149,26 +173,31 @@ private fun RepoHeader(repo: Repo, onUser: (String) -> Unit) {
 }
 
 @Composable
-private fun ReadmeTab(repo: Repo) {
-    val gh = LocalGitHub.current
-    val html = rememberLoad("readme", repo.fullName) { gh.readmeHtml(repo.owner.login, repo.name) }
+private fun ReadmeTab(repo: Repo, html: Load<String?>, pull: PullState) {
     LoadView(html) {
-        if (it == null) EmptyView("This repository has no README")
-        else HtmlView(
+        if (it == null) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                EmptyView("This repository has no README")
+            }
+        } else HtmlView(
             it,
             baseUrl = "https://raw.githubusercontent.com/${repo.fullName}/${repo.defaultBranch}/",
             modifier = Modifier.fillMaxSize(),
+            pull = pull,
         )
     }
 }
 
 @Composable
-private fun FilesTab(repo: Repo, onFile: (ContentItem) -> Unit) {
-    val gh = LocalGitHub.current
-    var path by rememberSaveable { mutableStateOf("") }
-    var reload by rememberSaveable { mutableIntStateOf(0) }
-    val items = rememberLoad("files", repo.fullName, path, reload) { gh.contents(repo.owner.login, repo.name, path) }
-    BackHandler(enabled = path.isNotEmpty()) { path = path.substringBeforeLast('/', "") }
+private fun FilesTab(
+    repo: Repo,
+    items: Load<List<ContentItem>>,
+    path: String,
+    setPath: (String) -> Unit,
+    retry: () -> Unit,
+    onFile: (ContentItem) -> Unit,
+) {
+    BackHandler(enabled = path.isNotEmpty()) { setPath(path.substringBeforeLast('/', "")) }
 
     Column(Modifier.fillMaxSize()) {
         // Breadcrumb
@@ -176,16 +205,16 @@ private fun FilesTab(repo: Repo, onFile: (ContentItem) -> Unit) {
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = { path = "" }) { Text(repo.name) }
+            TextButton(onClick = { setPath("") }) { Text(repo.name) }
             val parts = path.split('/').filter { it.isNotEmpty() }
             parts.forEachIndexed { i, part ->
                 Text("/", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { path = parts.take(i + 1).joinToString("/") }) { Text(part) }
+                TextButton(onClick = { setPath(parts.take(i + 1).joinToString("/")) }) { Text(part) }
             }
         }
         HorizontalDivider()
-        LoadView(items, { reload++ }) { list ->
-            if (list.isEmpty()) EmptyView("Empty folder")
+        LoadView(items, retry) { list ->
+            if (list.isEmpty()) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { EmptyView("Empty folder") }
             else LazyColumn(Modifier.fillMaxSize()) {
                 items(list, key = { it.path }) { item ->
                     val dir = item.type == "dir"
@@ -199,7 +228,7 @@ private fun FilesTab(repo: Repo, onFile: (ContentItem) -> Unit) {
                                 tint = if (dir) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
-                        onClick = { if (dir) path = item.path else onFile(item) },
+                        onClick = { if (dir) setPath(item.path) else onFile(item) },
                     )
                 }
             }
