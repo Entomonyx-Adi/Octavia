@@ -11,7 +11,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
-| RC IV | Trim | 7 Dec 2026 | Compact top bar, more room for content |
+| RC IV | Trim | 7 Dec 2026 | Compact top bar, wallpaper-coloured icon |
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
@@ -21,6 +21,7 @@
 *7 December 2026*
 
 **Changed**
+- On Android 12 and newer, the app icon and splash screen take their colours from your wallpaper, even without themed icons.
 - The tall title bar on every tab is replaced by a compact one. It slides away as you scroll down and comes back as you scroll up, so more of the screen shows content.
 
 ## RC III · Pulse
