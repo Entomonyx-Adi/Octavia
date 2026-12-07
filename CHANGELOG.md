@@ -1,6 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
+  <a href="#rc-iv--trim">RC IV</a> ·
   <a href="#rc-iii--pulse">RC III</a> ·
   <a href="#rc-ii--bastion">RC II</a> ·
   <a href="#rc-i--genesis">RC I</a>
@@ -10,9 +11,17 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
+| RC IV | Trim | 7 Dec 2026 | Compact top bar, more room for content |
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
+
+## RC IV · Trim
+
+*7 December 2026*
+
+**Changed**
+- The tall title bar on every tab is replaced by a compact one. It slides away as you scroll down and comes back as you scroll up, so more of the screen shows content.
 
 ## RC III · Pulse
 
