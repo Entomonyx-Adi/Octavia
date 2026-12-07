@@ -45,7 +45,11 @@ data class Repo(
     @SerialName("html_url") val htmlUrl: String = "",
     val license: License? = null,
     val topics: List<String> = emptyList(),
+    val permissions: RepoPermissions? = null,
 )
+
+@Serializable
+data class RepoPermissions(val push: Boolean = false, val admin: Boolean = false)
 
 @Serializable
 data class License(val name: String? = null, @SerialName("spdx_id") val spdx: String? = null)

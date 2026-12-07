@@ -76,4 +76,23 @@ class OctaviaTest {
     fun contributionsErrorThrows() {
         parseContributions(json, """{"errors":[{"message":"Could not resolve to a User"}]}""")
     }
+
+    @Test fun safeFileNames() {
+        assertEquals("photo.png", safeFileName("photo.png"))
+        assertEquals("a_b.txt", safeFileName("a:b.txt"))
+        assertEquals("x.txt", safeFileName("../../x.txt"))
+        assertEquals(".gitignore", safeFileName(".gitignore"))
+        assertEquals("file", safeFileName(".."))
+        assertEquals("file", safeFileName("   "))
+    }
+
+    @Test fun repoPaths() {
+        assertEquals("a.png", repoPath("", "a.png"))
+        assertEquals("assets/banner/a.png", repoPath("assets/banner", "a.png"))
+        assertEquals("assets/a.png", repoPath("/assets/", "a.png"))
+    }
+
+    @Test fun conflictMessage() {
+        assertTrue(httpErrorMessage(409, null, null, null, null).contains("changed on GitHub"))
+    }
 }

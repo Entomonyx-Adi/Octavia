@@ -42,7 +42,7 @@ It was built from scratch in Kotlin with stability first: it keeps working offli
 ## What It Can Do
 
 <p align="center">
-  <img src="assets/features.png" alt="Live contribution chart; Material You; repos and files; stars; inbox; search; offline mode; light on your limit; endless lists; crash reports; encrypted token; themed icon" width="100%">
+  <img src="assets/features.png" alt="Live contribution chart; Material You; upload files; pull to refresh; repos and files; stars; inbox; search; offline mode; light on your limit; endless lists; crash reports; encrypted token; themed icon" width="100%">
 </p>
 
 <sub>The contribution chart plays only when you tap it. With "Remove animations" on, it appears instantly.</sub>
@@ -57,7 +57,7 @@ It was built from scratch in Kotlin with stability first: it keeps working offli
 | Stars | Everything you have starred |
 | Inbox | Notifications, Unread or All, mark all as read |
 | Search | Repositories and people |
-| Repository | README, file browser, pull to refresh, star or unstar, open on GitHub |
+| Repository | README, file browser, upload files, pull to refresh, star or unstar, open on GitHub |
 | File viewer | Code with line numbers, Markdown, images and SVG, copy |
 | Profile | Any user's profile, chart and repositories |
 
@@ -77,11 +77,24 @@ It was built from scratch in Kotlin with stability first: it keeps working offli
 **Updating:** each new release installs over the last one and keeps you signed in.
 
 <details>
+<summary><b>Uploading files</b></summary>
+
+| Way | How |
+|:--|:--|
+| Upload button | Open a repository, go to **Files**, open a folder and tap **Upload** |
+| Share | In any file manager or gallery, tap **Share → Octavia**, pick a repository and folder, tap **Upload here** |
+| Drag and drop | Put Octavia and your file manager in split screen and drag files onto the repository page |
+
+Before anything is sent you see the folder, branch and commit message, and a warning if a file will be replaced. Each file becomes its own commit. Files up to 25 MB.
+
+</details>
+
+<details>
 <summary><b>What the token can do</b></summary>
 
 | Permission | Why |
 |:--|:--|
-| `repo` | Read your repositories, including private ones, and star or unstar |
+| `repo` | Read your repositories, including private ones, upload files, and star or unstar |
 | `notifications` | Show your inbox and mark it as read |
 | `read:user` | Show your profile and contribution chart |
 
@@ -96,7 +109,7 @@ The token is encrypted on your phone with the Android Keystore and is only ever 
 |:--|:--|
 | Network | To talk to GitHub |
 
-That is the only one. No camera, storage, contacts or location.
+That is the only one. No camera, contacts or location. Octavia never reads your storage on its own: it only sees files you pick, share or drop on it.
 
 </details>
 
@@ -173,6 +186,7 @@ You need Java 17 and the Android SDK (API 35). Then run:
 
 | Release | Title | Date |
 |:--|:--|:--|
+| RC VI | Kraken | 7 Dec 2026 |
 | RC V | Tidal | 7 Dec 2026 |
 | RC IV | Tetrix | 7 Dec 2026 |
 | RC III | Pulse | 7 Dec 2026 |
