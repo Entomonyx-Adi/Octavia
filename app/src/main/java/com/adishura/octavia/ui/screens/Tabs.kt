@@ -1,5 +1,6 @@
 package com.adishura.octavia.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +54,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.adishura.octavia.R
 import com.adishura.octavia.data.Repo
+import com.adishura.octavia.ui.components.AutoLoad
 import com.adishura.octavia.ui.components.Avatar
 import com.adishura.octavia.ui.components.EmptyView
 import com.adishura.octavia.ui.components.ListRow
@@ -58,7 +63,9 @@ import com.adishura.octavia.ui.components.LoadView
 import com.adishura.octavia.ui.components.LocalGitHub
 import com.adishura.octavia.ui.components.RepoCard
 import com.adishura.octavia.ui.components.ago
+import com.adishura.octavia.ui.components.pagedItems
 import com.adishura.octavia.ui.components.rememberLoad
+import com.adishura.octavia.ui.components.rememberPager
 import kotlinx.coroutines.launch
 
 /** Large collapsing top app bar + pull-to-refresh, shared by every tab. */
@@ -66,7 +73,6 @@ import kotlinx.coroutines.launch
 @Composable
 private fun TabScaffold(
     title: String,
-    refreshing: Boolean,
     onRefresh: () -> Unit,
     actions: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
@@ -84,7 +90,7 @@ private fun TabScaffold(
         },
     ) { pad ->
         PullToRefreshBox(
-            isRefreshing = refreshing,
+            isRefreshing = false,
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize().padding(pad),
         ) { content() }
@@ -94,16 +100,17 @@ private fun TabScaffold(
 @Composable
 fun HomeTab(onRepo: (Repo) -> Unit, onSignOut: () -> Unit) {
     val gh = LocalGitHub.current
-    var reload by remember { mutableIntStateOf(0) }
+    var reload by rememberSaveable { mutableIntStateOf(0) }
     var confirm by remember { mutableStateOf(false) }
-    val me = rememberLoad(reload) { gh.me() }
+    val me = rememberLoad("me", reload) { gh.me() }
     val login = (me as? Load.Done)?.value?.login
-    val chart = rememberLoad(login, reload) { gh.contributions(login ?: error("…")) }
-    val repos = rememberLoad(reload) { gh.myRepos().take(8) }
+    val chart = rememberLoad("chart", login, reload) {
+        gh.contributions(login ?: throw IllegalStateException("Loading…"))
+    }
+    val repos = rememberLoad("recent", reload) { gh.myRepos(1).take(8) }
 
     TabScaffold(
         title = "Octavia",
-        refreshing = false,
         onRefresh = { reload++ },
         actions = {
             IconButton(onClick = { confirm = true }) {
@@ -113,7 +120,13 @@ fun HomeTab(onRepo: (Repo) -> Unit, onSignOut: () -> Unit) {
     ) {
         LoadView(me, onRetry = { reload++ }) { user ->
             LazyColumn(Modifier.fillMaxSize()) {
-                profileItems(user, chart, repos, "Recently updated", onRepo)
+                profileItems(user, chart, "Recently updated")
+                when (repos) {
+                    Load.Loading -> item { Text("Loading repositories…", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    is Load.Failed -> item { Text(repos.message, Modifier.padding(20.dp)) }
+                    is Load.Done -> items(repos.value, key = { it.id }) { RepoCard(it) { onRepo(it) } }
+                }
+                item { Spacer(Modifier.size(16.dp)) }
             }
         }
     }
@@ -122,7 +135,7 @@ fun HomeTab(onRepo: (Repo) -> Unit, onSignOut: () -> Unit) {
             onDismissRequest = { confirm = false },
             title = { Text("Sign out?") },
             text = { Text("Your token will be removed from this device.") },
-            confirmButton = { TextButton(onClick = onSignOut) { Text("Sign out") } },
+            confirmButton = { TextButton(onClick = { confirm = false; onSignOut() }) { Text("Sign out") } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
         )
     }
@@ -131,29 +144,28 @@ fun HomeTab(onRepo: (Repo) -> Unit, onSignOut: () -> Unit) {
 @Composable
 fun ReposTab(onRepo: (Repo) -> Unit) {
     val gh = LocalGitHub.current
-    var reload by remember { mutableIntStateOf(0) }
+    var reload by rememberSaveable { mutableIntStateOf(0) }
     var filter by rememberSaveable { mutableStateOf("All") }
-    val repos = rememberLoad(reload) { gh.myRepos() }
-    TabScaffold("Repositories", false, { reload++ }) {
-        LoadView(repos, { reload++ }) { all ->
-            val shown = when (filter) {
-                "Public" -> all.filter { !it.private }
-                "Private" -> all.filter { it.private }
-                "Forks" -> all.filter { it.fork }
-                else -> all
-            }
-            LazyColumn(Modifier.fillMaxSize()) {
-                item {
-                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("All", "Public", "Private", "Forks").forEach {
-                            FilterChip(selected = filter == it, onClick = { filter = it }, label = { Text(it) })
-                        }
+    val visibility = when (filter) { "Public" -> "public"; "Private" -> "private"; else -> "all" }
+    val pager = rememberPager<Repo>("repos", visibility, reload, key = { it.id }) { gh.myRepos(it, visibility) }
+    val state by pager.state.collectAsState()
+    val shown = if (filter == "Forks") state.copy(items = state.items.filter { it.fork }) else state
+    val list = rememberLazyListState()
+    AutoLoad(list, pager)
+
+    TabScaffold("Repositories", { reload++ }) {
+        LazyColumn(Modifier.fillMaxSize(), state = list) {
+            item(key = "__filters") {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf("All", "Public", "Private", "Forks").forEach {
+                        FilterChip(selected = filter == it, onClick = { filter = it }, label = { Text(it) })
                     }
                 }
-                if (shown.isEmpty()) item { EmptyView("No repositories here") }
-                items(shown, key = { it.id }) { RepoCard(it) { onRepo(it) } }
-                item { Spacer(Modifier.size(12.dp)) }
             }
+            pagedItems(shown, pager, { it.id }, "No repositories here") { RepoCard(it) { onRepo(it) } }
         }
     }
 }
@@ -161,15 +173,14 @@ fun ReposTab(onRepo: (Repo) -> Unit) {
 @Composable
 fun StarsTab(onRepo: (Repo) -> Unit) {
     val gh = LocalGitHub.current
-    var reload by remember { mutableIntStateOf(0) }
-    val repos = rememberLoad(reload) { gh.starred() }
-    TabScaffold("Stars", false, { reload++ }) {
-        LoadView(repos, { reload++ }) { list ->
-            if (list.isEmpty()) EmptyView("You haven't starred anything yet")
-            else LazyColumn(Modifier.fillMaxSize()) {
-                items(list, key = { it.id }) { RepoCard(it) { onRepo(it) } }
-                item { Spacer(Modifier.size(12.dp)) }
-            }
+    var reload by rememberSaveable { mutableIntStateOf(0) }
+    val pager = rememberPager<Repo>("stars", reload, key = { it.id }) { gh.starred(it) }
+    val state by pager.state.collectAsState()
+    val list = rememberLazyListState()
+    AutoLoad(list, pager)
+    TabScaffold("Stars", { reload++ }) {
+        LazyColumn(Modifier.fillMaxSize(), state = list) {
+            pagedItems(state, pager, { it.id }, "You haven't starred anything yet") { RepoCard(it) { onRepo(it) } }
         }
     }
 }
@@ -178,44 +189,47 @@ fun StarsTab(onRepo: (Repo) -> Unit) {
 fun InboxTab(onRepo: (owner: String, name: String) -> Unit) {
     val gh = LocalGitHub.current
     val scope = rememberCoroutineScope()
-    var reload by remember { mutableIntStateOf(0) }
+    var reload by rememberSaveable { mutableIntStateOf(0) }
     var showAll by rememberSaveable { mutableStateOf(false) }
-    val list = rememberLoad(reload, showAll) { gh.notifications(showAll) }
+    val pager = rememberPager<com.adishura.octavia.data.Notification>(
+        "inbox", showAll, reload, key = { it.id },
+    ) { gh.notifications(showAll, it) }
+    val state by pager.state.collectAsState()
+    val list = rememberLazyListState()
+    AutoLoad(list, pager)
+
     TabScaffold(
-        "Inbox", false, { reload++ },
+        "Inbox", { reload++ },
         actions = {
             IconButton(onClick = { scope.launch { runCatching { gh.markAllRead() }; reload++ } }) {
                 Icon(painterResource(R.drawable.ic_done_all), "Mark all as read")
             }
         },
     ) {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !showAll, onClick = { showAll = false }, label = { Text("Unread") })
-                FilterChip(selected = showAll, onClick = { showAll = true }, label = { Text("All") })
+        LazyColumn(Modifier.fillMaxSize(), state = list) {
+            item(key = "__filters") {
+                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !showAll, onClick = { showAll = false }, label = { Text("Unread") })
+                    FilterChip(selected = showAll, onClick = { showAll = true }, label = { Text("All") })
+                }
             }
-            LoadView(list, { reload++ }) { items ->
-                if (items.isEmpty()) EmptyView("All caught up")
-                else LazyColumn(Modifier.fillMaxSize()) {
-                    items(items, key = { it.id }) { n ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (n.unread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                modifier = Modifier.padding(start = 10.dp).size(8.dp),
-                            ) {}
-                            Column(Modifier.weight(1f)) {
-                                ListRow(
-                                    title = n.subject.title,
-                                    subtitle = "${n.repository.fullName} · ${n.subject.type} · ${n.reason.replace('_', ' ')} · ${ago(n.updatedAt)}",
-                                    leading = { Avatar(n.repository.owner.avatarUrl, 36) },
-                                    onClick = {
-                                        scope.launch { runCatching { gh.markRead(n.id) } }
-                                        onRepo(n.repository.owner.login, n.repository.name)
-                                    },
-                                )
-                            }
-                        }
+            pagedItems(state, pager, { it.id }, "All caught up") { n ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (n.unread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.padding(start = 10.dp).size(8.dp),
+                    ) {}
+                    Column(Modifier.weight(1f)) {
+                        ListRow(
+                            title = n.subject.title,
+                            subtitle = "${n.repository.fullName} · ${n.subject.type} · ${n.reason.replace('_', ' ')} · ${ago(n.updatedAt)}",
+                            leading = { Avatar(n.repository.owner.avatarUrl, 36) },
+                            onClick = {
+                                scope.launch { runCatching { gh.markRead(n.id) } }
+                                onRepo(n.repository.owner.login, n.repository.name)
+                            },
+                        )
                     }
                 }
             }
@@ -225,18 +239,16 @@ fun InboxTab(onRepo: (owner: String, name: String) -> Unit) {
 
 @Composable
 fun SearchTab(onRepo: (Repo) -> Unit, onUser: (String) -> Unit) {
-    val gh = LocalGitHub.current
     var text by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var mode by rememberSaveable { mutableIntStateOf(0) }
-    val repos = rememberLoad(query, mode) { if (query.isBlank() || mode != 0) null else gh.searchRepos(query) }
-    val users = rememberLoad(query, mode) { if (query.isBlank() || mode != 1) null else gh.searchUsers(query) }
+    var reload by rememberSaveable { mutableIntStateOf(0) }
 
-    TabScaffold("Search", false, { query = text.trim() }) {
+    TabScaffold("Search", { reload++ }) {
         Column(Modifier.fillMaxSize()) {
             OutlinedTextField(
                 value = text,
-                onValueChange = { text = it },
+                onValueChange = { text = it.take(256) },
                 placeholder = { Text(if (mode == 0) "Search repositories" else "Search people") },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = {
@@ -259,35 +271,38 @@ fun SearchTab(onRepo: (Repo) -> Unit, onUser: (String) -> Unit) {
             }
             when {
                 query.isBlank() -> EmptyView("Type something and press search")
-                mode == 0 -> LoadView(repos) { res ->
-                    val items = res?.items.orEmpty()
-                    if (items.isEmpty()) EmptyView("No repositories found")
-                    else LazyColumn(Modifier.fillMaxSize()) {
-                        item { Count(res?.totalCount ?: 0) }
-                        items(items, key = { it.id }) { RepoCard(it) { onRepo(it) } }
-                    }
-                }
-                else -> LoadView(users) { res ->
-                    val items = res?.items.orEmpty()
-                    if (items.isEmpty()) EmptyView("No people found")
-                    else LazyColumn(Modifier.fillMaxSize()) {
-                        item { Count(res?.totalCount ?: 0) }
-                        items(items, key = { it.login }) { u ->
-                            ListRow(u.login, u.type, leading = { Avatar(u.avatarUrl, 40) }) { onUser(u.login) }
-                        }
-                    }
-                }
+                mode == 0 -> RepoResults(query, reload, onRepo)
+                else -> UserResults(query, reload, onUser)
             }
         }
     }
 }
 
+// GitHub search stops at 1,000 results = 20 pages of 50.
 @Composable
-private fun Count(n: Int) {
-    Text(
-        "${"%,d".format(n)} results",
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-    )
+private fun RepoResults(query: String, reload: Int, onRepo: (Repo) -> Unit) {
+    val gh = LocalGitHub.current
+    val pager = rememberPager<Repo>("searchRepos", query, reload, maxPages = 20, key = { it.id }) { gh.searchRepos(query, it) }
+    val state by pager.state.collectAsState()
+    val list = rememberLazyListState()
+    AutoLoad(list, pager)
+    LazyColumn(Modifier.fillMaxSize(), state = list) {
+        pagedItems(state, pager, { it.id }, "No repositories found") { RepoCard(it) { onRepo(it) } }
+    }
+}
+
+@Composable
+private fun UserResults(query: String, reload: Int, onUser: (String) -> Unit) {
+    val gh = LocalGitHub.current
+    val pager = rememberPager<com.adishura.octavia.data.Owner>(
+        "searchUsers", query, reload, maxPages = 20, key = { it.login },
+    ) { gh.searchUsers(query, it) }
+    val state by pager.state.collectAsState()
+    val list = rememberLazyListState()
+    AutoLoad(list, pager)
+    LazyColumn(Modifier.fillMaxSize(), state = list) {
+        pagedItems(state, pager, { it.login }, "No people found") { u ->
+            ListRow(u.login, u.type, leading = { Avatar(u.avatarUrl, 40) }) { onUser(u.login) }
+        }
+    }
 }

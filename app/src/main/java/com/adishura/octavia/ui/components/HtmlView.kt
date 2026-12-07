@@ -62,6 +62,13 @@ fun HtmlView(html: String, baseUrl: String, modifier: Modifier = Modifier) {
                 }
             }
         },
-        update = { it.loadDataWithBaseURL(baseUrl, page, "text/html", "utf-8", null) },
+        // Only reload when the page actually changed, not on every recomposition.
+        update = {
+            if (it.tag != page) {
+                it.tag = page
+                it.loadDataWithBaseURL(baseUrl, page, "text/html", "utf-8", null)
+            }
+        },
+        onRelease = { it.destroy() },
     )
 }

@@ -1,8 +1,9 @@
 package com.adishura.octavia.data
 
-import android.content.Context
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -12,28 +13,55 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import okhttp3.Cache
+import okhttp3.CacheControl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-class GitHubException(val code: Int, message: String) : IOException(message)
-
-/** Thin GitHub REST + GraphQL client. Every call runs on the IO dispatcher. */
-class GitHub(private val token: String) {
-
+/**
+ * GitHub REST + GraphQL client.
+ *
+ * - Every GET is revalidated with GitHub using the saved ETag. Unchanged pages come back as
+ *   304, which load instantly and don't count against the hourly limit.
+ * - With no network, saved pages are shown and [offline] turns true.
+ * - A 401 calls [onUnauthorized] so the app can return to sign-in.
+ */
+class GitHub(
+    private val token: String,
+    cacheDir: File? = null,
+    private val onUnauthorized: () -> Unit = {},
+) {
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .apply { if (cacheDir != null) cache(Cache(File(cacheDir, "http"), 30L * 1024 * 1024)) }
         .build()
 
     private val base = "https://api.github.com"
     private val jsonType = "application/json".toMediaType()
+    private val _offline = MutableStateFlow(false)
+    val offline: StateFlow<Boolean> = _offline
 
     val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false }
+
+    private fun request(url: String, method: String, accept: String, body: RequestBody?, cache: CacheControl?) =
+        Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $token")
+            .header("Accept", accept)
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .header("User-Agent", "Octavia-Android")
+            .apply { if (cache != null) cacheControl(cache) }
+            .method(method, body ?: if (method in setOf("PUT", "PATCH")) ByteArray(0).toRequestBody() else null)
+            .build()
 
     private suspend fun call(
         path: String,
@@ -43,21 +71,35 @@ class GitHub(private val token: String) {
         allow404: Boolean = false,
     ): Pair<Int, String> = withContext(Dispatchers.IO) {
         val url = if (path.startsWith("http")) path else base + path
-        val request = Request.Builder()
-            .url(url)
-            .header("Authorization", "Bearer $token")
-            .header("Accept", accept)
-            .header("X-GitHub-Api-Version", "2022-11-28")
-            .header("User-Agent", "Octavia-Android")
-            .method(method, body ?: if (method == "PUT") ByteArray(0).toRequestBody() else null)
-            .build()
-        client.newCall(request).execute().use { res ->
+        val isGet = method == "GET"
+        val response: Response = try {
+            client.newCall(request(url, method, accept, body, if (isGet) NO_CACHE else null))
+                .execute()
+                .also { _offline.value = false }
+        } catch (e: IOException) {
+            if (!isGet) throw e
+            // No network: fall back to the saved copy, if there is one.
+            val cached = client.newCall(request(url, method, accept, null, CacheControl.FORCE_CACHE)).execute()
+            if (cached.code == 504) { cached.close(); throw OfflineException() }
+            _offline.value = true
+            cached
+        }
+        response.use { res ->
             val text = res.body?.string().orEmpty()
             if (!res.isSuccessful && !(allow404 && res.code == 404)) {
-                val msg = runCatching {
+                val apiMsg = runCatching {
                     json.parseToJsonElement(text).jsonObject["message"]?.jsonPrimitive?.content
-                }.getOrNull() ?: "HTTP ${res.code}"
-                throw GitHubException(res.code, msg)
+                }.getOrNull()
+                if (res.code == 401) onUnauthorized()
+                throw GitHubException(
+                    res.code,
+                    httpErrorMessage(
+                        res.code, apiMsg,
+                        res.header("x-ratelimit-remaining"),
+                        res.header("x-ratelimit-reset"),
+                        res.header("retry-after"),
+                    ),
+                )
             }
             res.code to text
         }
@@ -73,14 +115,15 @@ class GitHub(private val token: String) {
     suspend fun me(): User = get("/user")
     suspend fun user(login: String): User = get("/users/${enc(login)}")
 
-    // ---- Repos ----
-    suspend fun myRepos(): List<Repo> =
-        get("/user/repos?sort=updated&per_page=100&affiliation=owner,collaborator,organization_member")
+    // ---- Repos (paged, 1-based) ----
+    /** [visibility] is all, public or private. */
+    suspend fun myRepos(page: Int, visibility: String = "all"): List<Repo> =
+        get("/user/repos?sort=updated&visibility=$visibility&per_page=$PER_PAGE&page=$page")
 
-    suspend fun userRepos(login: String): List<Repo> =
-        get("/users/${enc(login)}/repos?sort=updated&per_page=100")
+    suspend fun userRepos(login: String, page: Int): List<Repo> =
+        get("/users/${enc(login)}/repos?sort=updated&per_page=$PER_PAGE&page=$page")
 
-    suspend fun starred(): List<Repo> = get("/user/starred?per_page=100")
+    suspend fun starred(page: Int): List<Repo> = get("/user/starred?per_page=$PER_PAGE&page=$page")
 
     suspend fun repo(owner: String, name: String): Repo = get("/repos/${enc(owner)}/${enc(name)}")
 
@@ -122,23 +165,23 @@ class GitHub(private val token: String) {
     }
 
     // ---- Notifications ----
-    suspend fun notifications(all: Boolean): List<Notification> =
-        get("/notifications?all=$all&per_page=50")
+    suspend fun notifications(all: Boolean, page: Int): List<Notification> =
+        get("/notifications?all=$all&per_page=$PER_PAGE&page=$page")
 
     suspend fun markAllRead() {
         call("/notifications", method = "PUT", body = "{}".toRequestBody(jsonType))
     }
 
     suspend fun markRead(id: String) {
-        call("/notifications/threads/${enc(id)}", method = "PATCH", body = ByteArray(0).toRequestBody())
+        call("/notifications/threads/${enc(id)}", method = "PATCH")
     }
 
-    // ---- Search ----
-    suspend fun searchRepos(q: String): SearchResult<Repo> =
-        get("/search/repositories?q=${enc(q)}&per_page=50")
+    // ---- Search (GitHub returns at most 1,000 results) ----
+    suspend fun searchRepos(q: String, page: Int): List<Repo> =
+        get<SearchResult<Repo>>("/search/repositories?q=${enc(q)}&per_page=$PER_PAGE&page=$page").items
 
-    suspend fun searchUsers(q: String): SearchResult<Owner> =
-        get("/search/users?q=${enc(q)}&per_page=50")
+    suspend fun searchUsers(q: String, page: Int): List<Owner> =
+        get<SearchResult<Owner>>("/search/users?q=${enc(q)}&per_page=$PER_PAGE&page=$page").items
 
     // ---- Contribution chart (GraphQL) ----
     suspend fun contributions(login: String): ContributionCalendar {
@@ -158,33 +201,34 @@ class GitHub(private val token: String) {
             put("query", query)
             putJsonObject("variables") { put("login", login) }
         }.toString().toRequestBody(jsonType)
-        val root = json.parseToJsonElement(call("/graphql", method = "POST", body = body).second).jsonObject
-        root["errors"]?.let { errs ->
-            val msg = errs.jsonArray.firstOrNull()?.jsonObject?.get("message")?.jsonPrimitive?.content
-            throw GitHubException(200, msg ?: "GraphQL error")
-        }
-        val cal = root["data"]!!.jsonObject["user"]!!.jsonObject["contributionsCollection"]!!
-            .jsonObject["contributionCalendar"]!!.jsonObject
-        val weeks = cal["weeks"]!!.jsonArray.map { w ->
-            w.jsonObject["contributionDays"]!!.jsonArray.map { d ->
-                val o = d.jsonObject
-                ContributionDay(
-                    date = o["date"]!!.jsonPrimitive.content,
-                    count = o["contributionCount"]!!.jsonPrimitive.int,
-                    weekday = o["weekday"]!!.jsonPrimitive.int,
-                )
-            }
-        }
-        return ContributionCalendar(cal["totalContributions"]!!.jsonPrimitive.int, weeks)
+        return parseContributions(json, call("/graphql", method = "POST", body = body).second)
+    }
+
+    private companion object {
+        val NO_CACHE: CacheControl = CacheControl.Builder().noCache().build()
     }
 }
 
-/** Stores the personal access token in app-private preferences. */
-class TokenStore(context: Context) {
-    private val prefs = context.getSharedPreferences("octavia", Context.MODE_PRIVATE)
-    var token: String?
-        get() = prefs.getString("token", null)
-        set(value) = prefs.edit().apply {
-            if (value == null) remove("token") else putString("token", value)
-        }.apply()
+/** Parses the GraphQL contribution reply. Kept separate so it can be unit-tested. */
+fun parseContributions(json: Json, text: String): ContributionCalendar {
+    val root = json.parseToJsonElement(text).jsonObject
+    root["errors"]?.let { errs ->
+        val msg = errs.jsonArray.firstOrNull()?.jsonObject?.get("message")?.jsonPrimitive?.content
+        throw GitHubException(200, msg ?: "GraphQL error")
+    }
+    val cal = root["data"]?.jsonObject?.get("user")?.jsonObject
+        ?.get("contributionsCollection")?.jsonObject
+        ?.get("contributionCalendar")?.jsonObject
+        ?: throw GitHubException(200, "No contribution data")
+    val weeks = cal["weeks"]?.jsonArray.orEmpty().map { w ->
+        w.jsonObject["contributionDays"]?.jsonArray.orEmpty().map { d ->
+            val o = d.jsonObject
+            ContributionDay(
+                date = o["date"]!!.jsonPrimitive.content,
+                count = o["contributionCount"]!!.jsonPrimitive.int,
+                weekday = o["weekday"]!!.jsonPrimitive.int.coerceIn(0, 6),
+            )
+        }
+    }
+    return ContributionCalendar(cal["totalContributions"]?.jsonPrimitive?.int ?: 0, weeks)
 }

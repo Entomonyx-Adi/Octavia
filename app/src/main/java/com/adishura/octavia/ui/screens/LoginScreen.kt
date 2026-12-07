@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.adishura.octavia.R
 import com.adishura.octavia.data.GitHub
+import com.adishura.octavia.data.friendly
 import com.adishura.octavia.ui.components.openUrl
 import kotlinx.coroutines.launch
 
@@ -44,12 +45,12 @@ private const val TOKEN_URL =
     "https://github.com/settings/tokens/new?description=Octavia&scopes=repo,notifications,read:user"
 
 @Composable
-fun LoginScreen(onSignedIn: (String) -> Unit) {
+fun LoginScreen(expired: Boolean = false, onSignedIn: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var token by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(if (expired) "Your session expired. Sign in again with a new token." else null) }
 
     Surface(Modifier.fillMaxSize()) {
         Column(
@@ -102,7 +103,7 @@ fun LoginScreen(onSignedIn: (String) -> Unit) {
                             GitHub(token).me()
                             onSignedIn(token)
                         } catch (e: Exception) {
-                            error = e.message ?: "Sign-in failed"
+                            error = friendly(e)
                         } finally {
                             busy = false
                         }

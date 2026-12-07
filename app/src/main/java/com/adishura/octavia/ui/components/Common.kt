@@ -25,11 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,27 +42,6 @@ import java.time.Duration
 import java.time.Instant
 
 val LocalGitHub = staticCompositionLocalOf<GitHub> { error("Not signed in") }
-
-sealed interface Load<out T> {
-    data object Loading : Load<Nothing>
-    data class Done<T>(val value: T) : Load<T>
-    data class Failed(val message: String) : Load<Nothing>
-}
-
-/** Runs [block] whenever any key changes; returns the latest state. */
-@Composable
-fun <T> rememberLoad(vararg keys: Any?, block: suspend () -> T): Load<T> {
-    var state by remember(*keys) { mutableStateOf<Load<T>>(Load.Loading) }
-    LaunchedEffect(*keys) {
-        state = try {
-            Load.Done(block())
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            Load.Failed(e.message ?: e.javaClass.simpleName)
-        }
-    }
-    return state
-}
 
 @Composable
 fun <T> LoadView(state: Load<T>, onRetry: () -> Unit = {}, content: @Composable (T) -> Unit) {
@@ -214,8 +188,8 @@ fun ListRow(
 }
 
 fun compact(n: Int): String = when {
-    n >= 1_000_000 -> String.format("%.1fm", n / 1_000_000f)
-    n >= 1_000 -> String.format("%.1fk", n / 1_000f)
+    n >= 1_000_000 -> String.format(java.util.Locale.US, "%.1fm", n / 1_000_000f)
+    n >= 1_000 -> String.format(java.util.Locale.US, "%.1fk", n / 1_000f)
     else -> n.toString()
 }
 

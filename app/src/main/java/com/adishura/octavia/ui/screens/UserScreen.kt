@@ -14,7 +14,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,16 +27,23 @@ import com.adishura.octavia.ui.components.LoadView
 import com.adishura.octavia.ui.components.LocalGitHub
 import com.adishura.octavia.ui.components.openUrl
 import com.adishura.octavia.ui.components.rememberLoad
+import com.adishura.octavia.ui.components.rememberPager
+import com.adishura.octavia.ui.components.pagedItems
+import com.adishura.octavia.ui.components.AutoLoad
+import com.adishura.octavia.ui.components.RepoCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UserScreen(login: String, onBack: () -> Unit, onRepo: (Repo) -> Unit) {
     val gh = LocalGitHub.current
     val context = LocalContext.current
-    var reload by remember { mutableIntStateOf(0) }
-    val user = rememberLoad(login, reload) { gh.user(login) }
-    val chart = rememberLoad(login, reload) { gh.contributions(login) }
-    val repos = rememberLoad(login, reload) { gh.userRepos(login) }
+    var reload by rememberSaveable { mutableIntStateOf(0) }
+    val user = rememberLoad("user", login, reload) { gh.user(login) }
+    val chart = rememberLoad("chart", login, reload) { gh.contributions(login) }
+    val pager = rememberPager<Repo>("repos", login, reload, key = { it.id }) { gh.userRepos(login, it) }
+    val state by pager.state.collectAsState()
+    val list = rememberLazyListState()
+    AutoLoad(list, pager)
 
     Scaffold(
         topBar = {
@@ -50,8 +59,9 @@ fun UserScreen(login: String, onBack: () -> Unit, onRepo: (Repo) -> Unit) {
         },
     ) { pad ->
         LoadView(user, { reload++ }) { u ->
-            LazyColumn(Modifier.fillMaxSize().padding(pad)) {
-                profileItems(u, chart, repos, "Repositories", onRepo)
+            LazyColumn(Modifier.fillMaxSize().padding(pad), state = list) {
+                profileItems(u, chart, "Repositories")
+                pagedItems(state, pager, { it.id }, "No public repositories") { RepoCard(it) { onRepo(it) } }
             }
         }
     }

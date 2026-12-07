@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,39 +15,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.adishura.octavia.data.ContributionCalendar
-import com.adishura.octavia.data.Repo
 import com.adishura.octavia.data.User
 import com.adishura.octavia.ui.components.Avatar
 import com.adishura.octavia.ui.components.ContributionCard
 import com.adishura.octavia.ui.components.Load
-import com.adishura.octavia.ui.components.RepoCard
 import com.adishura.octavia.ui.components.compact
 
-/** Profile header, contribution chart and repo list, shared by Home and other users' pages. */
+/** Profile header and contribution chart, shared by Home and other users' pages. */
 fun LazyListScope.profileItems(
     user: User,
     contributions: Load<ContributionCalendar>,
-    repos: Load<List<Repo>>,
     reposTitle: String,
-    onRepo: (Repo) -> Unit,
 ) {
-    item { ProfileHeader(user) }
-    if (user.type == "User") item { ContributionCard(contributions) }
-    item {
+    item(key = "__header") { ProfileHeader(user) }
+    if (user.type == "User") item(key = "__chart") { ContributionCard(contributions) }
+    item(key = "__title") {
         Text(
             reposTitle,
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp),
         )
     }
-    when (repos) {
-        Load.Loading -> item {
-            Text("Loading repositories…", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        is Load.Failed -> item { Text(repos.message, Modifier.padding(20.dp)) }
-        is Load.Done -> items(repos.value, key = { it.id }) { RepoCard(it) { onRepo(it) } }
-    }
-    item { Spacer(Modifier.size(16.dp)) }
 }
 
 @Composable

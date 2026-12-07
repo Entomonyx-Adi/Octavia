@@ -72,8 +72,8 @@ fun RepoScreen(
     val gh = LocalGitHub.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var reload by remember { mutableIntStateOf(0) }
-    val repo = rememberLoad(owner, name, reload) { gh.repo(owner, name) }
+    var reload by rememberSaveable { mutableIntStateOf(0) }
+    val repo = rememberLoad("repo", owner, name, reload) { gh.repo(owner, name) }
     var starred by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(owner, name) { starred = runCatching { gh.isStarred(owner, name) }.getOrNull() }
 
@@ -151,7 +151,7 @@ private fun RepoHeader(repo: Repo, onUser: (String) -> Unit) {
 @Composable
 private fun ReadmeTab(repo: Repo) {
     val gh = LocalGitHub.current
-    val html = rememberLoad(repo.fullName) { gh.readmeHtml(repo.owner.login, repo.name) }
+    val html = rememberLoad("readme", repo.fullName) { gh.readmeHtml(repo.owner.login, repo.name) }
     LoadView(html) {
         if (it == null) EmptyView("This repository has no README")
         else HtmlView(
@@ -166,8 +166,8 @@ private fun ReadmeTab(repo: Repo) {
 private fun FilesTab(repo: Repo, onFile: (ContentItem) -> Unit) {
     val gh = LocalGitHub.current
     var path by rememberSaveable { mutableStateOf("") }
-    var reload by remember { mutableIntStateOf(0) }
-    val items = rememberLoad(repo.fullName, path, reload) { gh.contents(repo.owner.login, repo.name, path) }
+    var reload by rememberSaveable { mutableIntStateOf(0) }
+    val items = rememberLoad("files", repo.fullName, path, reload) { gh.contents(repo.owner.login, repo.name, path) }
     BackHandler(enabled = path.isNotEmpty()) { path = path.substringBeforeLast('/', "") }
 
     Column(Modifier.fillMaxSize()) {
@@ -208,7 +208,7 @@ private fun FilesTab(repo: Repo, onFile: (ContentItem) -> Unit) {
 }
 
 fun size(bytes: Long): String = when {
-    bytes >= 1_048_576 -> String.format("%.1f MB", bytes / 1_048_576f)
-    bytes >= 1024 -> String.format("%.1f KB", bytes / 1024f)
+    bytes >= 1_048_576 -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1_048_576f)
+    bytes >= 1024 -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024f)
     else -> "$bytes B"
 }

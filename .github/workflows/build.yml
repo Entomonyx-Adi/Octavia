@@ -23,16 +23,25 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build release APK
+      - name: Test, lint and build
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew testDebugUnitTest lintRelease assembleRelease --no-daemon
           mv app/build/outputs/apk/release/app-release.apk Octavia.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: Octavia
           path: Octavia.apk
+
+      - name: Upload lint and test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            app/build/reports/
+            app/build/test-results/
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/RC-')
