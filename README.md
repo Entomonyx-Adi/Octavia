@@ -151,8 +151,8 @@ You need Java 17 and the Android SDK (API 35). Then run:
 
 | Contributor | Role |
 |:--|:--|
-| Aditya Sai Prasad, M.Sc Agri Entomology (ASRB NET) | Concept and Science |
 | Claude Opus 5.5 | Development and Design |
+| Aditya Sai Prasad, M.Sc Agri Entomology (ASRB NET) | Concept and Testing |
 
 <details>
 <summary><b>Other software and fonts</b></summary>
