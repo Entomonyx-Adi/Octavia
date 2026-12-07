@@ -37,8 +37,9 @@ def ic(name, size=20, color="currentColor"):
 # Octavia logo (icon A) from the concepts file
 import os
 body = open(os.path.join(os.path.dirname(__file__), "octavia_logo.svgfrag")).read()
-def logo(size, color):
-    return f'<svg width="{size}" height="{size}" viewBox="0 0 108 108">{body.replace("{fg}", color)}</svg>'
+def logo(size, color=None):
+    # The kraken icon on its light background, as it appears on the home screen.
+    return f'<svg width="{size}" height="{size}" viewBox="0 0 108 108"><circle cx="54" cy="54" r="54" fill="#EEF2F3"/>{body}</svg>'
 
 ACC = "#AAB6FF"      # accent (indigo, dynamic-colour style)
 ACC2 = "#7C8CFF"
@@ -188,7 +189,7 @@ def repo_screen():
 def login_screen():
     return phone(f'''
       <div class="content" style="display:flex;flex-direction:column;align-items:center;padding:70px 26px 0">
-        <div style="width:112px;height:112px;border-radius:28px;background:#3A3F6B;display:flex;align-items:center;justify-content:center">{logo(100,"#DDE1FF")}</div>
+        <div style="width:112px;height:112px;border-radius:28px;background:#EEF2F3;display:flex;align-items:center;justify-content:center;overflow:hidden">{logo(112)}</div>
         <div style="font-size:34px;margin-top:22px">Octavia</div>
         <div class="muted" style="font-size:13.5px;margin-top:2px">A Material You client for GitHub</div>
         <div style="width:100%;margin-top:34px;border:1.5px solid {ACC};border-radius:6px;height:54px;position:relative;display:flex;align-items:center;padding:0 14px">
@@ -209,7 +210,7 @@ banner = page(f'''<div class="grid-bg"></div>
     <div class="mono" style="color:{ACC};letter-spacing:7px;font-size:19px;display:flex;align-items:center;gap:18px">
       <span style="width:44px;height:2px;background:{ACC}"></span>GITHUB FOR ANDROID</div>
     <div style="display:flex;align-items:center;gap:26px;margin-top:30px">
-      <div style="width:116px;height:116px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3A3F7B,#1E1F3D);display:flex;align-items:center;justify-content:center;box-shadow:0 0 60px rgba(124,140,255,.35),inset 0 0 0 1px rgba(255,255,255,.08)">{logo(104,"#C3CBFF")}</div>
+      <div style="width:116px;height:116px;border-radius:50%;background:#EEF2F3;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 60px rgba(30,107,128,.55)">{logo(116)}</div>
       <div style="font-size:120px;font-weight:800;letter-spacing:-4px;line-height:1;background:linear-gradient(180deg,#FFFFFF,#C9CEF0);-webkit-background-clip:text;color:transparent">Octavia</div></div>
     <div style="font-size:33px;line-height:1.35;margin-top:34px;color:#D2D2DC"><b style="color:#fff">Your GitHub,</b> in Material You.<br><span style="color:#B5B5C2">Fast, light and built for stability.</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:38px;width:760px">

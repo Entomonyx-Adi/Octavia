@@ -13,7 +13,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
-| RC VI | Kraken | 7 Dec 2026 | Upload files: button, share and drag and drop |
+| RC VI | Kraken | 7 Dec 2026 | Upload files, new kraken icon |
 | RC V | Tidal | 7 Dec 2026 | Pull to refresh on repository pages |
 | RC IV | Tetrix | 7 Dec 2026 | Compact top bar, wallpaper-coloured icon |
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
@@ -30,6 +30,8 @@
 - Progress for each file, a clear message if one fails, and **Retry failed**.
 
 **Changed**
+- New original kraken icon in fixed brand colours (teal, charcoal and slate), replacing the wallpaper-coloured octopus. Themed icons still work on Android 13 and newer.
+- Splash screen uses the new icon on a light badge, so it stays clear in dark mode.
 - Files stream straight from your phone to GitHub, so large files (up to 25 MB) don't load into memory at once.
 - Upload controls only appear on repositories you can write to.
 
