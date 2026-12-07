@@ -95,4 +95,32 @@ class OctaviaTest {
     @Test fun conflictMessage() {
         assertTrue(httpErrorMessage(409, null, null, null, null).contains("changed on GitHub"))
     }
+
+    @Test fun tagRules() {
+        assertNull(tagProblem("RC-VII"))
+        assertNull(tagProblem("v1.2.3"))
+        assertTrue(tagProblem("")!!.startsWith("Enter"))
+        assertTrue(tagProblem("RC VII")!!.contains("spaces"))
+        assertTrue(tagProblem("a..b") != null)
+        assertTrue(tagProblem("bad:tag") != null)
+        assertTrue(tagProblem("-x") != null)
+    }
+
+    @Test fun assetUrl() {
+        assertEquals(
+            "https://uploads.github.com/repos/a/b/releases/1/assets?name=Octavia%20RC.apk",
+            assetUploadUrl("https://uploads.github.com/repos/a/b/releases/1/assets{?name,label}", "Octavia RC.apk"),
+        )
+    }
+
+    @Test fun parsesReleaseWithAssets() {
+        val r = json.decodeFromString<Release>(
+            """{"id":9,"tag_name":"RC-VII","name":"","draft":true,"upload_url":"u{?name}",
+               "assets":[{"id":3,"name":"Octavia.apk","size":8000000,"download_count":2,
+               "browser_download_url":"https://x","digest":"sha256:ab"}]}""",
+        )
+        assertEquals("RC-VII", r.title)
+        assertTrue(r.draft)
+        assertEquals("sha256:ab", r.assets[0].digest)
+    }
 }

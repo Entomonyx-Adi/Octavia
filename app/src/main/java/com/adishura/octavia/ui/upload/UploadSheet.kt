@@ -39,6 +39,8 @@ import com.adishura.octavia.R
 import com.adishura.octavia.data.GitHub
 import com.adishura.octavia.data.LocalFile
 import com.adishura.octavia.data.MAX_UPLOAD_BYTES
+import com.adishura.octavia.data.MAX_ASSET_BYTES
+import com.adishura.octavia.data.StreamingRawBody
 import com.adishura.octavia.data.describe
 import com.adishura.octavia.data.friendly
 import com.adishura.octavia.data.repoPath
@@ -65,15 +67,30 @@ data class UploadItem(val file: LocalFile, val existingSha: String?, val status:
 
 enum class Phase { Hidden, Review, Uploading, Finished }
 
+/** Where files go: a folder in the repository, or a release's attachments. */
+sealed interface Target {
+    val owner: String
+    val repo: String
+    data class Folder(override val owner: String, override val repo: String, val branch: String, val dir: String) : Target
+    data class ReleaseAssets(
+        override val owner: String,
+        override val repo: String,
+        val releaseName: String,
+        val uploadUrl: String,
+        /** Existing attachments: file name → asset id. */
+        val existing: Map<String, Long>,
+    ) : Target
+}
+
 data class UploadState(
     val phase: Phase = Phase.Hidden,
-    val owner: String = "",
-    val repo: String = "",
-    val branch: String = "",
-    val dir: String = "",
+    val target: Target? = null,
     val message: String = "",
     val items: List<UploadItem> = emptyList(),
-)
+) {
+    val owner get() = target?.owner.orEmpty()
+    val repo get() = target?.repo.orEmpty()
+}
 
 /**
  * Runs uploads in the ViewModel scope so they keep going through rotation.
@@ -87,6 +104,7 @@ class UploadViewModel : ViewModel() {
     /** Set once the sheet closes after at least one successful upload, so the file list can reload. */
     val uploadedCount = MutableStateFlow(0)
 
+    /** Folder upload (RC VI API kept for callers). */
     fun prepare(
         gh: GitHub,
         resolver: ContentResolver,
@@ -94,6 +112,14 @@ class UploadViewModel : ViewModel() {
         repo: String,
         branch: String,
         dir: String,
+        uris: List<Uri>,
+        permissions: DragAndDropPermissions? = null,
+    ) = prepare(gh, resolver, Target.Folder(owner, repo, branch, dir), uris, permissions)
+
+    fun prepare(
+        gh: GitHub,
+        resolver: ContentResolver,
+        target: Target,
         uris: List<Uri>,
         permissions: DragAndDropPermissions? = null,
     ) {
@@ -104,29 +130,33 @@ class UploadViewModel : ViewModel() {
         releaseDrop()
         dropPermissions = permissions
         job?.cancel()
+        val limit = if (target is Target.ReleaseAssets) MAX_ASSET_BYTES else MAX_UPLOAD_BYTES
+        val limitText = if (target is Target.ReleaseAssets) "Larger than 1 GB" else "Larger than 25 MB"
         job = viewModelScope.launch {
             val files = withContext(Dispatchers.IO) { uris.distinct().map { resolver.describe(it) } }
             val message = if (files.size == 1) "Add ${files[0].name}" else "Add ${files.size} files"
             _state.value = UploadState(
-                phase = Phase.Review, owner = owner, repo = repo, branch = branch, dir = dir, message = message,
+                phase = Phase.Review, target = target, message = message,
                 items = files.map { f ->
-                    if (f.size > MAX_UPLOAD_BYTES) UploadItem(f, null, ItemStatus.Blocked("Larger than 25 MB"))
+                    if (f.size > limit) UploadItem(f, null, ItemStatus.Blocked(limitText))
                     else UploadItem(f, null, ItemStatus.Checking)
                 },
             )
-            // Look up what already exists so the user sees "Replaces" before uploading.
             files.forEachIndexed { i, f ->
                 if (_state.value.items[i].status != ItemStatus.Checking) return@forEachIndexed
-                val status: Pair<String?, ItemStatus> = try {
-                    when (val info = gh.pathInfo(owner, repo, branch, repoPath(dir, f.name))) {
-                        null -> null to ItemStatus.Ready
-                        else -> if (info.first == "file") info.second to ItemStatus.Ready
-                        else null to ItemStatus.Blocked("A folder with this name exists")
+                val status: Pair<String?, ItemStatus> = when (target) {
+                    is Target.ReleaseAssets -> target.existing[f.name]?.toString() to ItemStatus.Ready
+                    is Target.Folder -> try {
+                        when (val info = gh.pathInfo(target.owner, target.repo, target.branch, repoPath(target.dir, f.name))) {
+                            null -> null to ItemStatus.Ready
+                            else -> if (info.first == "file") info.second to ItemStatus.Ready
+                            else null to ItemStatus.Blocked("A folder with this name exists")
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        null to ItemStatus.Failed(friendly(e))
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    null to ItemStatus.Failed(friendly(e))
                 }
                 setItem(i) { it.copy(existingSha = status.first, status = status.second) }
             }
@@ -151,9 +181,10 @@ class UploadViewModel : ViewModel() {
         }
         job = viewModelScope.launch {
             // Re-check failed items first: the earlier failure may have been the lookup.
-            _state.value.items.forEachIndexed { i, item ->
+            val t = _state.value.target
+            if (t is Target.Folder) _state.value.items.forEachIndexed { i, item ->
                 if (item.status != ItemStatus.Ready) return@forEachIndexed
-                runCatching { gh.pathInfo(_state.value.owner, _state.value.repo, _state.value.branch, repoPath(_state.value.dir, item.file.name)) }
+                runCatching { gh.pathInfo(t.owner, t.repo, t.branch, repoPath(t.dir, item.file.name)) }
                     .onSuccess { info -> setItem(i) { it.copy(existingSha = info?.takeIf { p -> p.first == "file" }?.second) } }
             }
             runUploads(gh, resolver)
@@ -165,13 +196,21 @@ class UploadViewModel : ViewModel() {
         s.items.forEachIndexed { i, item ->
             if (item.status != ItemStatus.Ready) return@forEachIndexed
             setItem(i) { it.copy(status = ItemStatus.Uploading(0f)) }
+            val progress: (Float) -> Unit = { p ->
+                setItem(i) { cur -> if (cur.status is ItemStatus.Uploading) cur.copy(status = ItemStatus.Uploading(p)) else cur }
+            }
             val result = try {
-                gh.uploadFile(
-                    resolver, item.file, s.owner, s.repo, s.branch,
-                    repoPath(s.dir, item.file.name),
-                    message = s.message.ifBlank { "Add ${item.file.name}" },
-                    sha = item.existingSha,
-                ) { p -> setItem(i) { cur -> if (cur.status is ItemStatus.Uploading) cur.copy(status = ItemStatus.Uploading(p)) else cur } }
+                when (val t = s.target) {
+                    is Target.Folder -> gh.uploadFile(
+                        resolver, item.file, t.owner, t.repo, t.branch,
+                        repoPath(t.dir, item.file.name),
+                        message = s.message.ifBlank { "Add ${item.file.name}" },
+                        sha = item.existingSha,
+                        onProgress = progress,
+                    )
+                    is Target.ReleaseAssets -> uploadAsset(gh, resolver, t, item, progress)
+                    null -> {}
+                }
                 ItemStatus.Done
             } catch (e: CancellationException) {
                 throw e
@@ -182,6 +221,39 @@ class UploadViewModel : ViewModel() {
         }
         _state.update { it.copy(phase = Phase.Finished) }
         if (_state.value.items.none { it.status is ItemStatus.Failed }) releaseDrop()
+    }
+
+    private suspend fun uploadAsset(
+        gh: GitHub,
+        resolver: ContentResolver,
+        t: Target.ReleaseAssets,
+        item: UploadItem,
+        progress: (Float) -> Unit,
+    ) = withContext(Dispatchers.IO) {
+        // The uploads server needs the exact length; if Android doesn't know it, copy to a temp file first.
+        var temp: java.io.File? = null
+        try {
+            val length: Long
+            val open: () -> java.io.InputStream
+            if (item.file.size >= 0) {
+                length = item.file.size
+                open = { resolver.openInputStream(item.file.uri) ?: throw java.io.IOException("Couldn't open the file") }
+            } else {
+                val f = java.io.File.createTempFile("asset", null)
+                temp = f
+                resolver.openInputStream(item.file.uri)?.use { ins -> f.outputStream().use { ins.copyTo(it) } }
+                    ?: throw java.io.IOException("Couldn't open the file")
+                if (f.length() > MAX_ASSET_BYTES) throw java.io.IOException("File is larger than 1 GB")
+                length = f.length()
+                open = { f.inputStream() }
+            }
+            val type = resolver.getType(item.file.uri) ?: "application/octet-stream"
+            // Replacing: GitHub refuses a second file with the same name, so remove the old one first.
+            item.existingSha?.toLongOrNull()?.let { gh.deleteAsset(t.owner, t.repo, it) }
+            gh.uploadAsset(t.uploadUrl, item.file.name, StreamingRawBody(open, length, type, progress))
+        } finally {
+            temp?.delete()
+        }
     }
 
     fun dismiss() {
@@ -223,13 +295,20 @@ fun UploadSheet(vm: UploadViewModel, onUpload: () -> Unit, onRetry: () -> Unit) 
                 when (s.phase) {
                     Phase.Uploading -> "Uploading…"
                     Phase.Finished -> if (failed == 0) "Uploaded" else "$done uploaded, $failed failed"
-                    else -> if (s.items.size == 1) "Upload file" else "Upload ${s.items.size} files"
+                    else -> {
+                        val verb = if (s.target is Target.ReleaseAssets) "Attach" else "Upload"
+                        if (s.items.size == 1) "$verb file" else "$verb ${s.items.size} files"
+                    }
                 },
                 style = MaterialTheme.typography.headlineSmall,
             )
             Spacer(Modifier.size(4.dp))
             Text(
-                "${s.repo} / ${s.dir.ifBlank { "(root)" }}  ·  ${s.branch}",
+                when (val t = s.target) {
+                    is Target.Folder -> "${t.repo} / ${t.dir.ifBlank { "(root)" }}  ·  ${t.branch}"
+                    is Target.ReleaseAssets -> "${t.repo}  ·  release ${t.releaseName}"
+                    null -> ""
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -239,7 +318,7 @@ fun UploadSheet(vm: UploadViewModel, onUpload: () -> Unit, onRetry: () -> Unit) 
                 items(s.items, key = { it.file.uri.toString() }) { ItemRow(it) }
             }
             Spacer(Modifier.size(16.dp))
-            if (s.phase == Phase.Review) {
+            if (s.phase == Phase.Review && s.target is Target.Folder) {
                 OutlinedTextField(
                     value = s.message,
                     onValueChange = vm::setMessage,
@@ -287,7 +366,7 @@ private fun ItemRow(item: UploadItem) {
                 Text(item.file.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val (note, error) = when (val st = item.status) {
                     ItemStatus.Checking -> "Checking…" to false
-                    ItemStatus.Ready -> (if (item.existingSha != null) "Replaces the existing file" else "New file") to false
+                    ItemStatus.Ready -> (if (item.existingSha != null) "Replaces the existing file" else "New") to false
                     is ItemStatus.Uploading -> (if (st.progress >= 1f) "Saving on GitHub…" else "${(st.progress * 100).toInt()}%") to false
                     ItemStatus.Done -> "Uploaded" to false
                     is ItemStatus.Failed -> st.message to true

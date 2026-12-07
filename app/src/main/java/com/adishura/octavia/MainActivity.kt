@@ -5,6 +5,8 @@ import android.widget.Toast
 import androidx.core.content.IntentCompat
 import androidx.compose.runtime.LaunchedEffect
 import com.adishura.octavia.ui.screens.PickRepoScreen
+import com.adishura.octavia.ui.screens.ReleaseScreen
+import com.adishura.octavia.ui.screens.ReleaseEditScreen
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -255,6 +257,8 @@ private fun OctaviaNav(
                 owner, name,
                 shared = if (sharing) shared else emptyList(),
                 onSharedDone = clearShared,
+                onRelease = { id -> nav.navigate("release/${e(owner)}/${e(name)}/$id") },
+                onNewRelease = { nav.navigate("releaseEdit/${e(owner)}/${e(name)}") },
                 onBack = ::back,
                 onUser = ::user,
                 onFile = { r, item ->
@@ -278,6 +282,38 @@ private fun OctaviaNav(
                 size = a?.getLong("size") ?: 0L,
                 token = token,
                 onBack = ::back,
+            )
+        }
+        composable(
+            "release/{owner}/{name}/{id}",
+            arguments = listOf(navArgument("id") { type = NavType.LongType }),
+        ) { b ->
+            val owner = b.arguments?.getString("owner").orEmpty()
+            val name = b.arguments?.getString("name").orEmpty()
+            ReleaseScreen(
+                owner, name, b.arguments?.getLong("id") ?: 0L,
+                onBack = ::back,
+                onEdit = { id -> nav.navigate("releaseEdit/${e(owner)}/${e(name)}?id=$id") },
+            )
+        }
+        composable(
+            "releaseEdit/{owner}/{name}?id={id}",
+            arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L }),
+        ) { b ->
+            val owner = b.arguments?.getString("owner").orEmpty()
+            val name = b.arguments?.getString("name").orEmpty()
+            val id = b.arguments?.getLong("id")?.takeIf { it > 0 }
+            ReleaseEditScreen(
+                owner, name, id,
+                onBack = ::back,
+                onSaved = { newId, created ->
+                    if (created) {
+                        // New draft: go straight to its page so files can be attached.
+                        nav.navigate("release/${e(owner)}/${e(name)}/$newId") {
+                            popUpTo("releaseEdit/{owner}/{name}?id={id}") { inclusive = true }
+                        }
+                    } else back()
+                },
             )
         }
         composable("user/{login}") { b ->

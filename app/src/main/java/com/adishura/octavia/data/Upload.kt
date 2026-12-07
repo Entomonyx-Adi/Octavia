@@ -16,6 +16,22 @@ import java.io.IOException
 /** GitHub's web upload limit; also keeps uploads quick and reliable on mobile data. */
 const val MAX_UPLOAD_BYTES = 25L * 1024 * 1024
 
+/** Release attachments can be much larger; GitHub allows up to 2 GB. */
+const val MAX_ASSET_BYTES = 1024L * 1024 * 1024
+
+/** "https://uploads.github.com/…/assets{?name,label}" → upload URL for [fileName]. */
+fun assetUploadUrl(template: String, fileName: String): String =
+    template.substringBefore('{') + "?name=" + java.net.URLEncoder.encode(fileName, "UTF-8").replace("+", "%20")
+
+/** Release tags can't contain spaces or a few special characters. Pure, so it is unit-tested. */
+fun tagProblem(tag: String): String? = when {
+    tag.isBlank() -> "Enter a tag, for example RC-VII"
+    tag.any { it.isWhitespace() } -> "Tags can't contain spaces"
+    tag.any { it in "~^:?*[\\" } || tag.contains("..") || tag.endsWith(".") || tag.startsWith("-") ->
+        "Tags can't contain ~ ^ : ? * [ \\ or .."
+    else -> null
+}
+
 data class LocalFile(val uri: Uri, val name: String, val size: Long)
 
 /** Reads the display name and size of a shared, picked or dropped file. */
@@ -96,5 +112,30 @@ class StreamingUploadBody(
             b64.close()
         }
         sink.writeUtf8("\"}")
+    }
+}
+
+/** Streams a file's raw bytes for a release asset upload, reporting progress. */
+class StreamingRawBody(
+    private val open: () -> java.io.InputStream,
+    private val length: Long,
+    private val type: String,
+    private val onProgress: (Float) -> Unit,
+) : RequestBody() {
+    override fun contentType(): MediaType = type.toMediaType()
+    override fun contentLength(): Long = length
+
+    override fun writeTo(sink: BufferedSink) {
+        open().use { ins ->
+            val buf = ByteArray(64 * 1024)
+            var sent = 0L
+            while (true) {
+                val n = ins.read(buf)
+                if (n < 0) break
+                sink.write(buf, 0, n)
+                sent += n
+                if (length > 0) onProgress((sent.toFloat() / length).coerceAtMost(1f))
+            }
+        }
     }
 }

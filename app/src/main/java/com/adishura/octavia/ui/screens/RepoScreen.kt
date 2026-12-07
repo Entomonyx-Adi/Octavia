@@ -20,6 +20,11 @@ import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.adishura.octavia.ui.upload.Phase
+import com.adishura.octavia.data.Release
+import com.adishura.octavia.ui.components.rememberPager
+import com.adishura.octavia.ui.components.AutoLoad
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.filled.Add
 import com.adishura.octavia.ui.upload.UploadSheet
 import com.adishura.octavia.ui.upload.UploadViewModel
 import androidx.compose.foundation.horizontalScroll
@@ -97,6 +102,8 @@ fun RepoScreen(
     onFile: (repo: Repo, item: ContentItem) -> Unit,
     shared: List<Uri> = emptyList(),
     onSharedDone: () -> Unit = {},
+    onRelease: (Long) -> Unit = {},
+    onNewRelease: () -> Unit = {},
 ) {
     val gh = LocalGitHub.current
     val context = LocalContext.current
@@ -109,6 +116,9 @@ fun RepoScreen(
     val (repo, repoBusy) = rememberLoad("repo", owner, name, reload) { gh.repo(owner, name) }.keepingLast()
     val (readme, readmeBusy) = rememberLoad("readme", owner, name, reload) { gh.readmeHtml(owner, name) }.keepingLast()
     val (files, filesBusy) = rememberLoad("files", owner, name, path, reload) { gh.contents(owner, name, path) }.keepingLast()
+    val releaseVersion by ReleaseEvents.version.collectAsState()
+    val releasePager = rememberPager<Release>("releases", owner, name, reload, releaseVersion, key = { it.id }) { gh.releases(owner, name, it) }
+    val latestRelease = rememberLoad("latestRelease", owner, name, reload, releaseVersion) { gh.latestReleaseId(owner, name) }
     val refreshing = repoBusy || (tab == 0 && readmeBusy) || (tab == 1 && filesBusy)
     var starred by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(owner, name, reload) { starred = runCatching { gh.isStarred(owner, name) }.getOrNull() }
@@ -199,14 +209,32 @@ fun RepoScreen(
                     PrimaryTabRow(selectedTabIndex = tab) {
                         Tab(tab == 0, { tab = 0 }, text = { Text("README") })
                         Tab(tab == 1, { tab = 1 }, text = { Text("Files") })
+                        Tab(tab == 2, { tab = 2 }, text = { Text("Releases") })
                     }
                     if (tab == 0) ReadmeTab(r, readme, pull)
+                    else if (tab == 2) {
+                        val rs by releasePager.state.collectAsState()
+                        val list = rememberLazyListState()
+                        AutoLoad(list, releasePager)
+                        LazyColumn(Modifier.fillMaxSize(), state = list) {
+                            releaseItems(rs, releasePager, (latestRelease as? Load.Done)?.value) { onRelease(it.id) }
+                            item { Spacer(Modifier.size(88.dp)) }
+                        }
+                    }
                     else {
                         if (shared.isNotEmpty() && canUpload) ShareBanner(shared.size)
                         if (shared.isNotEmpty() && loaded != null && !canUpload) ShareBanner(-1)
                         FilesTab(r, files, path, { path = it }, { reload++ }) { onFile(r, it) }
                     }
                 }
+            }
+            if (tab == 2 && canUpload) {
+                ExtendedFloatingActionButton(
+                    onClick = onNewRelease,
+                    icon = { Icon(Icons.Filled.Add, null) },
+                    text = { Text("Draft release") },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                )
             }
             if (tab == 1 && canUpload && uploadState.phase == Phase.Hidden) {
                 ExtendedFloatingActionButton(
