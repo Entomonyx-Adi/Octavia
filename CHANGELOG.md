@@ -1,6 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
+  <a href="#rc-v--tidal">RC V</a> ·
   <a href="#rc-iv--tetrix">RC IV</a> ·
   <a href="#rc-iii--pulse">RC III</a> ·
   <a href="#rc-ii--bastion">RC II</a> ·
@@ -11,10 +12,26 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
+| RC V | Tidal | 7 Dec 2026 | Pull to refresh on repository pages |
 | RC IV | Tetrix | 7 Dec 2026 | Compact top bar, wallpaper-coloured icon |
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
+
+## RC V · Tidal
+
+*7 December 2026*
+
+**Added**
+- Pull to refresh on repository pages, on the README, the Files list and the header, with a circular spinner.
+- One pull reloads the repository details, licence, README, files and star state together.
+
+**Changed**
+- The current page stays on screen while it reloads, instead of going blank.
+- Licences GitHub can't match to a standard one now show by name instead of being hidden.
+
+**Fixed**
+- A repository page kept showing old details, such as a changed licence, until the app was reopened.
 
 ## RC IV · Tetrix
 
