@@ -25,7 +25,7 @@
 
 Octavia is a GitHub app for Android. You can see your profile and contribution chart, browse your repositories, read code and READMEs, keep up with notifications and search GitHub, all in a clean Material You design that takes its colours from your wallpaper.
 
-It was built from scratch in Kotlin with stability first: it keeps working offline, explains errors in plain words, and saves a report you can share if anything ever goes wrong. Its name and kraken icon come from the octopus: many arms, reaching into every repository.
+It was built from scratch in Kotlin with stability first: it keeps working offline, explains errors in plain words, and saves a report you can share if anything ever goes wrong. Its name and icon come from the octopus: its face is a terminal prompt, and its tentacles end in git commits.
 
 ---
 

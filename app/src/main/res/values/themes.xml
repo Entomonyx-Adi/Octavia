@@ -1,5 +1,6 @@
 <resources>
-    <color name="octavia_bg">#EEF2F3</color>
+    <color name="octavia_bg">#0B1620</color>
+    <color name="octavia_fg">#5EE6D0</color>
     <color name="splash_bg">#EEF2F3</color>
 
     <style name="Theme.Octavia" parent="android:Theme.Material.Light.NoActionBar">
