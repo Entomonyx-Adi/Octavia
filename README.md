@@ -173,7 +173,7 @@ You need Java 17 and the Android SDK (API 35). Then run:
 
 | Release | Title | Date |
 |:--|:--|:--|
-| RC IV | Trim | 7 Dec 2026 |
+| RC IV | Tetrix | 7 Dec 2026 |
 | RC III | Pulse | 7 Dec 2026 |
 | RC II | Bastion | 7 Dec 2026 |
 | RC I | Genesis | 7 Dec 2026 |
