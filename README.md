@@ -29,7 +29,7 @@ It covers the everyday parts of GitHub: your profile and contribution chart, you
 
 | Screen | What You See | What You Can Do |
 |---|---|---|
-| Home | Profile, follower counts, contribution chart, recent repos | Sign out, open any repo |
+| Home | Profile, follower counts, live contribution chart, recent repos | Tap the chart to replay it, sign out, open any repo |
 | Repos | All your repositories | Filter by Public, Private or Forks |
 | Stars | Repositories you have starred | Open any repo |
 | Inbox | GitHub notifications | Switch Unread / All, mark all as read |
@@ -99,6 +99,7 @@ Kotlin · Jetpack Compose · Material 3 · Navigation Compose · OkHttp · kotli
 
 | Release | Title | Date |
 |---|---|---|
+| RC III | Live Chart | 7 Dec 2026 |
 | RC II | Stability | 7 Dec 2026 |
 | RC I | First build | 7 Dec 2026 |
 

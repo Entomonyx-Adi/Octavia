@@ -1,6 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
+  <a href="#rc-iii">RC III</a> ·
   <a href="#rc-ii">RC II</a> ·
   <a href="#rc-i">RC I</a>
 </p>
@@ -9,8 +10,22 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
+| RC III | Live Chart | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Stability | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | First build | 7 Dec 2026 | Material You GitHub client |
+
+## RC III
+
+*7 December 2026*
+
+**Added**
+- Live contribution chart: tap it to replay. Squares pop in from today back through the year while the total counts up.
+- Light haptic tap, and the chart scrolls back to the latest weeks before it plays.
+
+**Changed**
+- The animation plays only when tapped, never on its own.
+- Android's "Remove animations" setting shows the chart instantly.
+- The first month label shows when the chart begins early in that month.
 
 ## RC II
 
