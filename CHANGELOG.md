@@ -30,8 +30,8 @@
 - Progress for each file, a clear message if one fails, and **Retry failed**.
 
 **Changed**
-- New icon: the octopus now has a terminal prompt `>_` for a face, in fixed mint-on-navy colours instead of following the wallpaper. Themed icons still work on Android 13 and newer.
-- Splash screen shows the icon on its navy badge in light and dark mode.
+- New icon: the octopus now has a terminal prompt `>_` for a face, slightly smaller with more space around it. Black on white in light mode, white on black in dark mode, instead of following the wallpaper. Themed icons still work on Android 13 and newer.
+- Splash screen matches: white in light mode, black in dark mode.
 - Files stream straight from your phone to GitHub, so large files (up to 25 MB) don't load into memory at once.
 - Upload controls only appear on repositories you can write to.
 
