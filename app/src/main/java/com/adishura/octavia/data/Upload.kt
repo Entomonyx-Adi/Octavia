@@ -25,7 +25,7 @@ fun assetUploadUrl(template: String, fileName: String): String =
 
 /** Release tags can't contain spaces or a few special characters. Pure, so it is unit-tested. */
 fun tagProblem(tag: String): String? = when {
-    tag.isBlank() -> "Enter a tag, for example RC-VII"
+    tag.isBlank() -> "Enter a tag, for example RC-VI"
     tag.any { it.isWhitespace() } -> "Tags can't contain spaces"
     tag.any { it in "~^:?*[\\" } || tag.contains("..") || tag.endsWith(".") || tag.startsWith("-") ->
         "Tags can't contain ~ ^ : ? * [ \\ or .."

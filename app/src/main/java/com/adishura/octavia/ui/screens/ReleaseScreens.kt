@@ -447,7 +447,7 @@ fun ReleaseEditScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = tag, onValueChange = { tag = it.take(100); tagTouched = true },
-                    label = { Text("Tag") }, placeholder = { Text("RC-VII") }, singleLine = true,
+                    label = { Text("Tag") }, placeholder = { Text("RC-VI") }, singleLine = true,
                     isError = tagTouched && tagError != null,
                     supportingText = { if (tagTouched && tagError != null) Text(tagError) },
                     modifier = Modifier.weight(1f),
@@ -459,7 +459,7 @@ fun ReleaseEditScreen(
             }
             OutlinedTextField(
                 value = title, onValueChange = { title = it.take(200) },
-                label = { Text("Title") }, placeholder = { Text("Octavia RC VII · Name") }, singleLine = true,
+                label = { Text("Title") }, placeholder = { Text("Octavia RC VI · Name") }, singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
