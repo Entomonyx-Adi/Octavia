@@ -47,6 +47,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.adishura.octavia.R
 import com.adishura.octavia.data.ZOOM_STEPS
+import com.adishura.octavia.data.RELOCK_MINUTES
+import com.adishura.octavia.data.LockMode
+import com.adishura.octavia.data.Totp
+import com.adishura.octavia.data.UnlockResult
+import androidx.compose.ui.graphics.asImageBitmap
 import com.adishura.octavia.data.pinProblem
 import com.adishura.octavia.ui.components.LocalAppSettings
 import com.adishura.octavia.ui.components.readable
@@ -56,6 +61,7 @@ import com.adishura.octavia.ui.components.readable
 fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
     val settings = LocalAppSettings.current
     var setPin by remember { mutableStateOf(false) }
+    var linkAuth by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -100,15 +106,40 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
 
             Card(
                 "App lock",
-                "Asks for a PIN when Octavia opens, or returns after 2 minutes away. Useful on a shared classroom panel.",
+                "Locks Octavia when it opens, and again after it has been closed for a while. Useful on a shared classroom panel.",
             ) {
-                if (settings.lockEnabled) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { setPin = true }) { Text("Change PIN") }
-                        TextButton(onClick = settings::clearPin) { Text("Turn off") }
+                val modes = listOf(LockMode.OFF to "Off", LockMode.PIN to "PIN", LockMode.AUTHENTICATOR to "Authenticator")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    modes.forEachIndexed { i, (m, label) ->
+                        SegmentedButton(
+                            selected = settings.lockMode == m,
+                            onClick = {
+                                when (m) {
+                                    LockMode.OFF -> settings.clearLock()
+                                    LockMode.PIN -> setPin = true
+                                    LockMode.AUTHENTICATOR -> linkAuth = true
+                                }
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                        ) { Text(label) }
                     }
-                } else {
-                    FilledTonalButton(onClick = { setPin = true }) { Text("Set a PIN") }
+                }
+                when (settings.lockMode) {
+                    LockMode.PIN -> TextButton(onClick = { setPin = true }) { Text("Change PIN") }
+                    LockMode.AUTHENTICATOR -> TextButton(onClick = { linkAuth = true }) { Text("Link a different authenticator") }
+                    LockMode.OFF -> {}
+                }
+                if (settings.lockEnabled) {
+                    Text("Lock again after it's closed for", style = MaterialTheme.typography.bodyMedium)
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        RELOCK_MINUTES.forEachIndexed { i, m ->
+                            SegmentedButton(
+                                selected = settings.relockMinutes == m,
+                                onClick = { settings.changeRelock(m) },
+                                shape = SegmentedButtonDefaults.itemShape(i, RELOCK_MINUTES.size),
+                            ) { Text(if (m < 60) "$m min" else "1 hour") }
+                        }
+                    }
                 }
             }
 
@@ -126,6 +157,7 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
     }
 
     if (setPin) SetPinDialog(onDone = { pin -> settings.setPin(pin); setPin = false }, onCancel = { setPin = false })
+    if (linkAuth) LinkAuthenticatorDialog(onDone = { linkAuth = false }, onCancel = { linkAuth = false })
     if (confirmSignOut) AlertDialog(
         onDismissRequest = { confirmSignOut = false },
         title = { Text("Sign out?") },
@@ -181,9 +213,9 @@ private fun SetPinDialog(onDone: (String) -> Unit, onCancel: () -> Unit) {
 }
 
 @Composable
-fun PinDots(count: Int) {
+fun PinDots(count: Int, slots: Int = 4) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-        repeat(maxOf(4, count)) { i ->
+        repeat(maxOf(slots, count)) { i ->
             Surface(
                 shape = CircleShape,
                 color = if (i < count) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
@@ -213,28 +245,119 @@ fun PinPad(onDigit: (String) -> Unit, onDelete: () -> Unit, onEnter: () -> Unit)
 }
 
 @Composable
-fun LockScreen(onUnlock: (String) -> Boolean) {
+fun LockScreen(onUnlock: (String) -> UnlockResult, onSignOut: () -> Unit) {
+    val settings = LocalAppSettings.current
+    val auth = settings.lockMode == LockMode.AUTHENTICATOR
+    val max = if (auth) 6 else 8
     var entry by remember { mutableStateOf("") }
-    var wrong by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var confirmSignOut by remember { mutableStateOf(false) }
+    fun submit() {
+        message = when (val r = onUnlock(entry)) {
+            UnlockResult.Ok -> null
+            UnlockResult.Wrong -> if (auth) "That code didn't match. Use the newest one." else "Wrong PIN. Try again."
+            is UnlockResult.Wait -> "Too many tries. Wait ${r.seconds} seconds."
+        }
+        entry = ""
+    }
     Surface(Modifier.fillMaxSize()) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(
-                    painterResource(R.drawable.ic_octavia_logo), null,
-                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp),
-                )
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(24.dp)) {
+                Icon(painterResource(R.drawable.ic_octavia_logo), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
                 Text("Octavia is locked", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    if (wrong) "Wrong PIN. Try again." else "Enter your PIN",
-                    color = if (wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    message ?: if (auth) "Enter the 6-digit code from your authenticator app" else "Enter your PIN",
+                    color = if (message != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
-                PinDots(entry.length)
+                PinDots(entry.length, if (auth) 6 else 4)
                 PinPad(
-                    onDigit = { if (entry.length < 8) { entry += it; wrong = false } },
+                    onDigit = {
+                        if (entry.length < max) { entry += it; message = null }
+                        if (auth && entry.length == 6) submit()
+                    },
                     onDelete = { entry = entry.dropLast(1) },
-                    onEnter = { if (!onUnlock(entry)) { wrong = true; entry = "" } },
+                    onEnter = ::submit,
                 )
+                TextButton(onClick = { confirmSignOut = true }) { Text(if (auth) "Lost your phone? Sign out instead" else "Forgot it? Sign out instead") }
             }
         }
     }
+    if (confirmSignOut) AlertDialog(
+        onDismissRequest = { confirmSignOut = false },
+        title = { Text("Sign out instead?") },
+        text = { Text("Your token and the lock are removed from this device. Sign in again with a token to keep using Octavia.") },
+        confirmButton = { TextButton(onClick = { confirmSignOut = false; onSignOut() }) { Text("Sign out") } },
+        dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
+    )
+}
+
+/** Shows a QR code for an authenticator app, then asks for one code to prove it's linked. */
+@Composable
+private fun LinkAuthenticatorDialog(onDone: () -> Unit, onCancel: () -> Unit) {
+    val settings = LocalAppSettings.current
+    val secret = remember { ByteArray(20).also { java.security.SecureRandom().nextBytes(it) } }
+    val key = remember { Totp.base32Encode(secret) }
+    val qr = remember { qrBitmap(Totp.uri(key, "GitHub on Android"), 640) }
+    var entry by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+    var step by remember { mutableStateOf(0) }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(if (step == 0) "Link your authenticator" else "Enter a code to finish") },
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            ) {
+                if (step == 0) {
+                    Text("In Stratum, Aegis or any authenticator app, add a new entry and scan this code.", textAlign = TextAlign.Center)
+                    Surface(color = androidx.compose.ui.graphics.Color.White, shape = MaterialTheme.shapes.medium) {
+                        androidx.compose.foundation.Image(qr, "QR code for your authenticator app", Modifier.padding(8.dp).size(220.dp))
+                    }
+                    Text("Can't scan? Enter this key:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text(
+                            key.chunked(4).joinToString(" "),
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    Text("Type the 6-digit code your app shows for Octavia.", textAlign = TextAlign.Center)
+                    message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
+                    PinDots(entry.length, 6)
+                    PinPad(
+                        onDigit = {
+                            if (entry.length < 6) { entry += it; message = null }
+                            if (entry.length == 6) {
+                                if (Totp.verify(secret, entry, System.currentTimeMillis() / 1000)) {
+                                    if (settings.setAuthenticator(secret)) onDone() else message = "Couldn't store the key securely on this device."
+                                } else {
+                                    message = "That code didn't match. Check the panel's clock is correct, then try the newest code."
+                                }
+                                entry = ""
+                            }
+                        },
+                        onDelete = { entry = entry.dropLast(1) },
+                        onEnter = {},
+                    )
+                }
+            }
+        },
+        confirmButton = { if (step == 0) TextButton(onClick = { step = 1 }) { Text("Next") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
+}
+
+/** Renders text as a black-on-white QR code. */
+private fun qrBitmap(text: String, size: Int): androidx.compose.ui.graphics.ImageBitmap {
+    val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(
+        text, com.google.zxing.BarcodeFormat.QR_CODE, size, size,
+        mapOf(com.google.zxing.EncodeHintType.MARGIN to 1),
+    )
+    val pixels = IntArray(size * size) { i -> if (matrix.get(i % size, i / size)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
+    return android.graphics.Bitmap.createBitmap(pixels, size, size, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }

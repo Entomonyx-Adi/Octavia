@@ -15,7 +15,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
-| RC VIII | Lighthouse | 8 Dec 2026 | Classroom panels and tablets: rail, zoom, app lock |
+| RC VIII | Lighthouse | 8 Dec 2026 | Classroom panels, authenticator lock, 76% smaller APK |
 | RC VII | Leviathan | 8 Dec 2026 | Create, edit, archive and delete repositories |
 | RC VI | Kraken | 8 Dec 2026 | Upload files, releases, terminal octopus icon |
 | RC V | Tidal | 7 Dec 2026 | Pull to refresh on repository pages |
@@ -33,11 +33,20 @@
 - **Settings** (gear on Home): zoom, colours, app lock and sign out.
 - **Zoom** from 100% to 175%: text, buttons and READMEs grow together, for reading from across a classroom.
 - **Colours**: choose wallpaper colours or Octavia's indigo, for panels without wallpaper colours.
-- **App lock**: optional PIN when Octavia opens or returns after 2 minutes away. Stored salted and hashed; signing out clears it.
+- **App lock** with a **PIN** or an **authenticator app** (Stratum, Aegis or any TOTP app): scan a QR code once, then unlock with the 6-digit code. Locks again after 1, 5, 15 (default) or 60 minutes closed.
+- Wrong PINs or codes trigger a 30-second wait after 5 tries. "Sign out instead" on the lock screen if you forget the PIN or lose your phone.
 
 **Changed**
 - Content stays in a centred, readable column on wide screens instead of stretching edge to edge.
-- Sign out moved from the Home top bar into Settings.
+- Sign out moved from the Home top bar into Settings. Signing out also clears saved pages, so the next person can't read them offline.
+- **APK is 76% smaller** (8.1 MB → 1.9 MB) and starts faster: unused code is now removed at build time.
+- Lists parse on a background thread, and leaving a screen cancels its download.
+
+**Fixed**
+- Rotating the screen could open a second copy of the page cache.
+- A failed sign-in said "You're offline and this page hasn't been saved yet". It now says GitHub couldn't be reached.
+- Rotating right after unlocking showed the lock again.
+- The live chart redrew the whole card on every animation frame.
 
 ## RC VII · Leviathan
 

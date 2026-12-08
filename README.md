@@ -62,7 +62,7 @@ It was built from scratch in Kotlin with stability first: it keeps working offli
 | Repository settings | Description, website, topics, rename, visibility, archive, delete |
 | File viewer | Code with line numbers, Markdown, images and SVG, copy |
 | Profile | Any user's profile, chart and repositories |
-| Settings | Zoom, colours, app lock, sign out |
+| Settings | Zoom, colours, app lock (PIN or authenticator), sign out |
 
 </details>
 
@@ -113,7 +113,7 @@ Each attached file shows its size, download count and SHA-256 checksum.
 | Readable columns | Content stays in a centred column instead of stretching across the screen |
 | Zoom | **Settings → Zoom**: 100% to 175%. Text, buttons and READMEs grow together. 150% suits most panels. |
 | Colours | **Settings → Colours**: wallpaper colours, or Octavia's indigo on panels without them |
-| App lock | **Settings → App lock**: a PIN when Octavia opens or returns after 2 minutes. Signing out clears it. |
+| App lock | **Settings → App lock**: PIN or authenticator app (Stratum, Aegis…). Locks again after 1 to 60 minutes closed. |
 
 Tested target: Android 13 interactive panels (for example Z-7500). Works anywhere Octavia installs.
 

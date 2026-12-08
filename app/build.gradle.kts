@@ -13,7 +13,11 @@ android {
         applicationId = "com.adishura.octavia"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
+        versionCode = 10
+        // Tests only: -PapiBase=http://10.0.2.2:8080 points the app at a local fake GitHub.
+        val apiBase = (project.findProperty("apiBase") as String?) ?: "https://api.github.com"
+        buildConfigField("String", "API_BASE", "\"$apiBase\"")
+        manifestPlaceholders["cleartext"] = (apiBase.startsWith("http://")).toString()
         versionName = "RC VIII"
     }
 
@@ -34,7 +38,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 removes unused code: smaller APK, faster start. Rules in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
@@ -44,7 +51,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 
     lint {
         abortOnError = true
@@ -71,6 +78,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-svg:2.7.0")
+    // QR code for linking an authenticator app (pure Java, no Google services)
+    implementation("com.google.zxing:core:3.5.3")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }

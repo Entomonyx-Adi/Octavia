@@ -13,6 +13,13 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.coroutineContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Cache
 import okhttp3.CacheControl
 import okhttp3.MediaType.Companion.toMediaType
@@ -26,33 +33,59 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
+ * One HTTP client and one disk cache for the whole app. Creating a new client per screen
+ * rotation would open the same cache folder twice, which can corrupt it.
+ */
+object Http {
+    @Volatile private var shared: OkHttpClient? = null
+
+    /** No cache: used only to check a token at sign-in. */
+    private val plain by lazy {
+        OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+    }
+
+    fun client(cacheDir: File?): OkHttpClient = if (cacheDir == null) plain else shared ?: synchronized(this) {
+        shared ?: OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .cache(Cache(File(cacheDir, "http"), 30L * 1024 * 1024))
+            .build()
+            .also { shared = it }
+    }
+
+    /** Removes every saved page, e.g. on sign-out so the next person can't read them offline. */
+    fun clearCache() {
+        runCatching { shared?.cache?.evictAll() }
+    }
+}
+
+/**
  * GitHub REST + GraphQL client.
  *
  * - Every GET is revalidated with GitHub using the saved ETag. Unchanged pages come back as
  *   304, which load instantly and don't count against the hourly limit.
  * - With no network, saved pages are shown and [offline] turns true.
  * - A 401 calls [onUnauthorized] so the app can return to sign-in.
+ * - Leaving a screen cancels its request; JSON is parsed off the main thread.
  */
 class GitHub(
     private val token: String,
     cacheDir: File? = null,
     private val onUnauthorized: () -> Unit = {},
 ) {
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .apply { if (cacheDir != null) cache(Cache(File(cacheDir, "http"), 30L * 1024 * 1024)) }
-        .build()
+    private val client = Http.client(cacheDir)
+    /** Saved pages are used offline only inside the app, never when checking a token at sign-in. */
+    private val offlineFallback = cacheDir != null
 
-    // Uploads can take a while for GitHub to process: give them longer.
+    // Uploads can take a while for GitHub to process: give them longer (shares the same pool and cache).
     private val slowClient = client.newBuilder()
         .writeTimeout(300, TimeUnit.SECONDS)
         .readTimeout(300, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
         .build()
 
-    private val base = "https://api.github.com"
+    private val base = com.adishura.octavia.BuildConfig.API_BASE
     private val jsonType = "application/json".toMediaType()
     private val _offline = MutableStateFlow(false)
     val offline: StateFlow<Boolean> = _offline
@@ -82,12 +115,13 @@ class GitHub(
         val isGet = method == "GET"
         val response: Response = try {
             (if (slow) slowClient else client).newCall(request(url, method, accept, body, if (isGet) NO_CACHE else null))
-                .execute()
+                .await()
                 .also { _offline.value = false }
         } catch (e: IOException) {
-            if (!isGet) throw e
+            // Only fall back to saved pages when there is a cache (not during sign-in).
+            if (!isGet || !coroutineContext.isActive || !offlineFallback) throw e
             // No network: fall back to the saved copy, if there is one.
-            val cached = client.newCall(request(url, method, accept, null, CacheControl.FORCE_CACHE)).execute()
+            val cached = client.newCall(request(url, method, accept, null, CacheControl.FORCE_CACHE)).await()
             if (cached.code == 504) { cached.close(); throw OfflineException() }
             _offline.value = true
             cached
@@ -113,8 +147,10 @@ class GitHub(
         }
     }
 
-    private suspend inline fun <reified T> get(path: String): T =
-        json.decodeFromString(call(path).second)
+    private suspend inline fun <reified T> get(path: String): T {
+        val text = call(path).second
+        return withContext(Dispatchers.Default) { json.decodeFromString(text) }
+    }
 
     private fun enc(s: String) = Uri.encode(s)
     private fun encPath(p: String) = p.split('/').joinToString("/") { Uri.encode(it) }
@@ -336,7 +372,8 @@ class GitHub(
             put("query", query)
             putJsonObject("variables") { put("login", login) }
         }.toString().toRequestBody(jsonType)
-        return parseContributions(json, call("/graphql", method = "POST", body = body).second)
+        val text = call("/graphql", method = "POST", body = body).second
+        return withContext(Dispatchers.Default) { parseContributions(json, text) }
     }
 
     private companion object {
@@ -366,4 +403,17 @@ fun parseContributions(json: Json, text: String): ContributionCalendar {
         }
     }
     return ContributionCalendar(cal["totalContributions"]?.jsonPrimitive?.int ?: 0, weeks)
+}
+
+/** Runs the call without blocking a thread, and cancels it if the screen goes away. */
+private suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
+    cont.invokeOnCancellation { runCatching { cancel() } }
+    enqueue(object : Callback {
+        override fun onResponse(call: Call, response: Response) {
+            if (cont.isActive) cont.resume(response) else response.close()
+        }
+        override fun onFailure(call: Call, e: IOException) {
+            if (cont.isActive) cont.resumeWithException(e)
+        }
+    })
 }

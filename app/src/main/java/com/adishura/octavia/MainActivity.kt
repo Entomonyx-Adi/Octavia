@@ -18,6 +18,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.adishura.octavia.data.AppSettings
+import com.adishura.octavia.data.UnlockResult
 import com.adishura.octavia.ui.components.LocalAppSettings
 import com.adishura.octavia.ui.screens.SettingsScreen
 import com.adishura.octavia.ui.screens.LockScreen
@@ -65,6 +66,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.adishura.octavia.data.GitHub
+import com.adishura.octavia.data.Http
 import com.adishura.octavia.data.TokenStore
 import com.adishura.octavia.ui.components.LocalGitHub
 import com.adishura.octavia.ui.screens.FileScreen
@@ -80,6 +82,14 @@ class MainActivity : ComponentActivity() {
     /** App lock: true while the PIN screen must be shown. */
     private val locked = mutableStateOf(false)
     private var stoppedAt = 0L
+    /** Set once the UI exists; removes the token and the lock. */
+    private var signOut: () -> Unit = {}
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("locked", locked.value)
+        outState.putLong("stoppedAt", stoppedAt)
+    }
 
     override fun onStop() {
         super.onStop()
@@ -88,9 +98,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Lock again after 2 minutes away (e.g. the panel was left for the next class).
+        // Lock again after the chosen time away (e.g. the panel was left for the next class).
         if (::settings.isInitialized && settings.lockEnabled && stoppedAt > 0 &&
-            SystemClock.elapsedRealtime() - stoppedAt > 2 * 60_000
+            SystemClock.elapsedRealtime() - stoppedAt > settings.relockMinutes * 60_000L
         ) locked.value = true
     }
     /** Files handed to Octavia with "Share". Kept until uploaded or cancelled. */
@@ -125,7 +135,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val store = TokenStore(this)
         settings = AppSettings(this)
-        locked.value = settings.lockEnabled
+        // A rotation or theme change recreates the screen: keep the lock state, don't re-lock.
+        locked.value = savedInstanceState?.getBoolean("locked") ?: settings.lockEnabled
+        stoppedAt = savedInstanceState?.getLong("stoppedAt") ?: 0L
         val crash = CrashLog.read(this)
         if (savedInstanceState == null) readShare(intent)
 
@@ -140,6 +152,10 @@ class MainActivity : ComponentActivity() {
               Box(Modifier.fillMaxSize()) {
                 Surface {
                     var token by remember { mutableStateOf(store.token) }
+                    signOut = {
+                        store.token = null; token = null; settings.clearLock(); locked.value = false
+                        Http.clearCache()
+                    }
                     var expired by remember { mutableStateOf(false) }
                     var crashText by remember { mutableStateOf(crash) }
                     val current = token
@@ -163,7 +179,7 @@ class MainActivity : ComponentActivity() {
                                     token = current,
                                     shared = shared.value,
                                     clearShared = { shared.value = emptyList() },
-                                ) { store.token = null; token = null; settings.clearPin(); locked.value = false }
+                                ) { signOut() }
                                 OfflinePill(gh, Modifier.align(Alignment.BottomCenter))
                             }
                         }
@@ -175,7 +191,10 @@ class MainActivity : ComponentActivity() {
                 }
                 if (locked.value && settings.lockEnabled) {
                     BackHandler { moveTaskToBack(true) }
-                    LockScreen { pin -> settings.checkPin(pin).also { ok -> if (ok) locked.value = false } }
+                    LockScreen(
+                        onUnlock = { entry -> settings.unlock(entry).also { if (it == UnlockResult.Ok) locked.value = false } },
+                        onSignOut = { signOut() },
+                    )
                 }
               }
             }

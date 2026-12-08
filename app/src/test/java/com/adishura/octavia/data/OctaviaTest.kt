@@ -35,7 +35,8 @@ class OctaviaTest {
     }
 
     @Test fun friendlyOffline() {
-        assertEquals("You're offline. Check your connection.", friendly(UnknownHostException("api.github.com")))
+        assertEquals("Couldn't reach GitHub. Check your internet connection.", friendly(UnknownHostException("api.github.com")))
+        assertEquals("Couldn't reach GitHub. Check your internet connection.", friendly(java.net.ConnectException("refused")))
     }
 
     @Test fun parsesRepoWithMissingAndNullFields() {
@@ -159,5 +160,36 @@ class OctaviaTest {
         assertFalse(hashPin("1234", "s1") == hashPin("1234", "s2"))
         assertFalse(hashPin("1234", "s1") == hashPin("1235", "s1"))
         assertEquals(64, hashPin("1234", "s1").length)
+    }
+
+    // RFC 6238 test vectors (SHA-1), last 6 digits.
+    @Test fun totpMatchesRfc6238() {
+        val secret = "12345678901234567890".toByteArray()
+        assertEquals("287082", Totp.code(secret, 59))
+        assertEquals("081804", Totp.code(secret, 1111111109))
+        assertEquals("005924", Totp.code(secret, 1234567890))
+        assertEquals("279037", Totp.code(secret, 2000000000))
+    }
+
+    @Test fun totpAllowsSmallClockDrift() {
+        val secret = "12345678901234567890".toByteArray()
+        val now = 1234567890L
+        assertTrue(Totp.verify(secret, Totp.code(secret, now - 30), now))
+        assertTrue(Totp.verify(secret, Totp.code(secret, now + 30), now))
+        assertFalse(Totp.verify(secret, Totp.code(secret, now + 120), now))
+        assertFalse(Totp.verify(secret, "12345", now))
+    }
+
+    @Test fun base32() {
+        assertEquals("MZXW6YTBOI", Totp.base32Encode("foobar".toByteArray()))
+        assertEquals("foobar", String(Totp.base32Decode("mzxw 6ytb oi")))
+        val r = ByteArray(20) { it.toByte() }
+        assertTrue(r.contentEquals(Totp.base32Decode(Totp.base32Encode(r))))
+    }
+
+    @Test fun otpauthUri() {
+        val u = Totp.uri("ABC", "GitHub on Android")
+        assertTrue(u.startsWith("otpauth://totp/Octavia:GitHub%20on%20Android?secret=ABC"))
+        assertTrue(u.contains("issuer=Octavia"))
     }
 }
