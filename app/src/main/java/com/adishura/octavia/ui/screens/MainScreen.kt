@@ -1,6 +1,16 @@
 package com.adishura.octavia.ui.screens
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.ui.unit.dp
+import com.adishura.octavia.ui.components.WIDE
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -46,8 +56,41 @@ fun MainScreen(
     onUser: (String) -> Unit,
     onSignOut: () -> Unit,
     onNewRepo: () -> Unit = {},
+    onSettings: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val content: @Composable () -> Unit = {
+        when (tab) {
+            0 -> HomeTab(onRepo, onSettings)
+            1 -> ReposTab(onRepo, onNewRepo)
+            2 -> StarsTab(onRepo)
+            3 -> InboxTab(onRepoName)
+            4 -> SearchTab(onRepo, onUser)
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= WIDE) {
+            // Tablets and classroom panels: side rail, content beside it.
+            Row(Modifier.fillMaxSize()) {
+                NavigationRail(Modifier.fillMaxHeight(), header = {
+                    Icon(painterResource(R.drawable.ic_octavia_logo), null, Modifier.padding(vertical = 12.dp).size(40.dp), tint = MaterialTheme.colorScheme.primary)
+                }) {
+                    Spacer(Modifier.weight(1f))
+                    tabs.forEachIndexed { i, t ->
+                        NavigationRailItem(
+                            selected = tab == i,
+                            onClick = { tab = i },
+                            icon = { Icon(if (tab == i) t.selected() else t.icon(), t.label) },
+                            label = { Text(t.label) },
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
+                Box(Modifier.weight(1f).fillMaxHeight()) { content() }
+            }
+            return@BoxWithConstraints
+        }
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
@@ -63,14 +106,7 @@ fun MainScreen(
             }
         },
     ) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad)) {
-            when (tab) {
-                0 -> HomeTab(onRepo, onSignOut)
-                1 -> ReposTab(onRepo, onNewRepo)
-                2 -> StarsTab(onRepo)
-                3 -> InboxTab(onRepoName)
-                4 -> SearchTab(onRepo, onUser)
-            }
-        }
+        Box(Modifier.fillMaxSize().padding(pad)) { content() }
+    }
     }
 }

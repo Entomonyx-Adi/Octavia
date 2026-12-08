@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.adishura.octavia.R
+import com.adishura.octavia.ui.components.readable
 import com.adishura.octavia.data.GitHub
 import com.adishura.octavia.data.friendly
 import com.adishura.octavia.ui.components.openUrl
@@ -58,6 +59,7 @@ fun LoginScreen(expired: Boolean = false, onSignedIn: (String) -> Unit) {
                 .safeDrawingPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
+                .readable()
                 .padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,

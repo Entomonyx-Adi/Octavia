@@ -20,6 +20,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.layout.Box
+import com.adishura.octavia.ui.components.readable
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -96,15 +99,14 @@ private fun TabScaffold(
             isRefreshing = false,
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize().padding(pad),
-        ) { content() }
+        ) { Box(Modifier.fillMaxSize().readable()) { content() } }
     }
 }
 
 @Composable
-fun HomeTab(onRepo: (Repo) -> Unit, onSignOut: () -> Unit) {
+fun HomeTab(onRepo: (Repo) -> Unit, onSettings: () -> Unit) {
     val gh = LocalGitHub.current
     var reload by rememberSaveable { mutableIntStateOf(0) }
-    var confirm by remember { mutableStateOf(false) }
     val me = rememberLoad("me", reload) { gh.me() }
     val login = (me as? Load.Done)?.value?.login
     val chart = rememberLoad("chart", login, reload) {
@@ -117,8 +119,8 @@ fun HomeTab(onRepo: (Repo) -> Unit, onSignOut: () -> Unit) {
         title = "Octavia",
         onRefresh = { reload++ },
         actions = {
-            IconButton(onClick = { confirm = true }) {
-                Icon(painterResource(R.drawable.ic_logout), "Sign out")
+            IconButton(onClick = onSettings) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Settings, "Settings")
             }
         },
     ) {
@@ -133,15 +135,6 @@ fun HomeTab(onRepo: (Repo) -> Unit, onSignOut: () -> Unit) {
                 item { Spacer(Modifier.size(16.dp)) }
             }
         }
-    }
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text("Sign out?") },
-            text = { Text("Your token will be removed from this device.") },
-            confirmButton = { TextButton(onClick = { confirm = false; onSignOut() }) { Text("Sign out") } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
-        )
     }
 }
 

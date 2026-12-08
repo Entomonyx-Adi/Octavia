@@ -26,6 +26,8 @@ private fun Color.css(): String {
 @Composable
 fun HtmlView(html: String, baseUrl: String, modifier: Modifier = Modifier, pull: PullState? = null) {
     val c = MaterialTheme.colorScheme
+    // The WebView ignores Compose's zoom, so pass it on as text zoom.
+    val zoom = (LocalAppSettings.current.zoom * 100).toInt()
     val css = """
         <style>
           :root { color-scheme: light dark; }
@@ -65,6 +67,7 @@ fun HtmlView(html: String, baseUrl: String, modifier: Modifier = Modifier, pull:
         },
         // Only reload when the page actually changed, not on every recomposition.
         update = {
+            if (it.settings.textZoom != zoom) it.settings.textZoom = zoom
             if (it.tag != page) {
                 it.tag = page
                 it.loadDataWithBaseURL(baseUrl, page, "text/html", "utf-8", null)

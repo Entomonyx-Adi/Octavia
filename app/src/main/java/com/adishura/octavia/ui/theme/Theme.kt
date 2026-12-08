@@ -45,9 +45,9 @@ private val Dark = darkColorScheme(
 )
 
 @Composable
-fun OctaviaTheme(content: @Composable () -> Unit) {
+fun OctaviaTheme(wallpaperColours: Boolean = true, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
-    val scheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val scheme = if (wallpaperColours && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val ctx = LocalContext.current
         if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
     } else if (dark) Dark else Light

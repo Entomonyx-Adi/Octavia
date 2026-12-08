@@ -1,6 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
+  <a href="#rc-viii--lighthouse">RC VIII</a> ·
   <a href="#rc-vii--leviathan">RC VII</a> ·
   <a href="#rc-vi--kraken">RC VI</a> ·
   <a href="#rc-v--tidal">RC V</a> ·
@@ -14,6 +15,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
+| RC VIII | Lighthouse | 8 Dec 2026 | Classroom panels and tablets: rail, zoom, app lock |
 | RC VII | Leviathan | 8 Dec 2026 | Create, edit, archive and delete repositories |
 | RC VI | Kraken | 8 Dec 2026 | Upload files, releases, terminal octopus icon |
 | RC V | Tidal | 7 Dec 2026 | Pull to refresh on repository pages |
@@ -21,6 +23,21 @@
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
+
+## RC VIII · Lighthouse
+
+*8 December 2026*
+
+**Added**
+- **Side rail** instead of the bottom bar on wide screens such as tablets and classroom panels.
+- **Settings** (gear on Home): zoom, colours, app lock and sign out.
+- **Zoom** from 100% to 175%: text, buttons and READMEs grow together, for reading from across a classroom.
+- **Colours**: choose wallpaper colours or Octavia's indigo, for panels without wallpaper colours.
+- **App lock**: optional PIN when Octavia opens or returns after 2 minutes away. Stored salted and hashed; signing out clears it.
+
+**Changed**
+- Content stays in a centred, readable column on wide screens instead of stretching edge to edge.
+- Sign out moved from the Home top bar into Settings.
 
 ## RC VII · Leviathan
 

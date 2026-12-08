@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import com.adishura.octavia.R
+import com.adishura.octavia.ui.components.readable
 import com.adishura.octavia.data.Repo
 import com.adishura.octavia.ui.components.LoadView
 import com.adishura.octavia.ui.components.LocalGitHub
@@ -59,7 +60,7 @@ fun UserScreen(login: String, onBack: () -> Unit, onRepo: (Repo) -> Unit) {
         },
     ) { pad ->
         LoadView(user, { reload++ }) { u ->
-            LazyColumn(Modifier.fillMaxSize().padding(pad), state = list) {
+            LazyColumn(Modifier.fillMaxSize().padding(pad).readable(), state = list) {
                 profileItems(u, chart, "Repositories")
                 pagedItems(state, pager, { it.id }, "No public repositories") { RepoCard(it) { onRepo(it) } }
             }

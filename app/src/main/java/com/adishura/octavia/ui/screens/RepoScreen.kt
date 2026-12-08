@@ -76,6 +76,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.adishura.octavia.R
+import com.adishura.octavia.ui.components.readable
 import com.adishura.octavia.data.ContentItem
 import com.adishura.octavia.data.Repo
 import com.adishura.octavia.ui.components.Avatar
@@ -217,7 +218,7 @@ fun RepoScreen(
                 .padding(pad)
                 .dragAndDropTarget(shouldStartDragAndDrop = { true }, target = dropTarget),
         ) {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().readable()) {
                 LoadView(repo, { reload++ }) { r ->
                     // The header scrolls (by zero) so a pull on it also reaches the refresh box.
                     Column(Modifier.verticalScroll(rememberScrollState())) {

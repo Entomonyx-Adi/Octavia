@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.adishura.octavia.R
+import com.adishura.octavia.ui.components.readable
 import com.adishura.octavia.data.Asset
 import com.adishura.octavia.data.Release
 import com.adishura.octavia.data.friendly
@@ -210,7 +211,7 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
     ) { pad ->
         PullRefreshBox(refreshing = busy || working, onRefresh = { reload++ }, state = pull, modifier = Modifier.fillMaxSize().padding(pad)) {
             LoadView(release, { reload++ }) { rel ->
-                Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().readable()) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Badges(rel, false) }
                         Spacer(Modifier.size(6.dp))
@@ -441,7 +442,7 @@ fun ReleaseEditScreen(
             return@Scaffold
         }
         Column(
-            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).readable().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

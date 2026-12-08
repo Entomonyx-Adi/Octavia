@@ -13,6 +13,14 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.adishura.octavia.data.AppSettings
+import com.adishura.octavia.ui.components.LocalAppSettings
+import com.adishura.octavia.ui.screens.SettingsScreen
+import com.adishura.octavia.ui.screens.LockScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -68,6 +76,23 @@ import com.adishura.octavia.ui.theme.OctaviaTheme
 
 class MainActivity : ComponentActivity() {
     private val main = Handler(Looper.getMainLooper())
+    private lateinit var settings: AppSettings
+    /** App lock: true while the PIN screen must be shown. */
+    private val locked = mutableStateOf(false)
+    private var stoppedAt = 0L
+
+    override fun onStop() {
+        super.onStop()
+        stoppedAt = SystemClock.elapsedRealtime()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Lock again after 2 minutes away (e.g. the panel was left for the next class).
+        if (::settings.isInitialized && settings.lockEnabled && stoppedAt > 0 &&
+            SystemClock.elapsedRealtime() - stoppedAt > 2 * 60_000
+        ) locked.value = true
+    }
     /** Files handed to Octavia with "Share". Kept until uploaded or cancelled. */
     private val shared = mutableStateOf<List<Uri>>(emptyList())
 
@@ -99,11 +124,20 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val store = TokenStore(this)
+        settings = AppSettings(this)
+        locked.value = settings.lockEnabled
         val crash = CrashLog.read(this)
         if (savedInstanceState == null) readShare(intent)
 
         setContent {
-            OctaviaTheme {
+          val base = LocalDensity.current
+          CompositionLocalProvider(
+              LocalAppSettings provides settings,
+              // Zoom scales text and touch targets together, for classroom panels.
+              LocalDensity provides Density(base.density * settings.zoom, base.fontScale),
+          ) {
+            OctaviaTheme(wallpaperColours = settings.wallpaperColours) {
+              Box(Modifier.fillMaxSize()) {
                 Surface {
                     var token by remember { mutableStateOf(store.token) }
                     var expired by remember { mutableStateOf(false) }
@@ -129,7 +163,7 @@ class MainActivity : ComponentActivity() {
                                     token = current,
                                     shared = shared.value,
                                     clearShared = { shared.value = emptyList() },
-                                ) { store.token = null; token = null }
+                                ) { store.token = null; token = null; settings.clearPin(); locked.value = false }
                                 OfflinePill(gh, Modifier.align(Alignment.BottomCenter))
                             }
                         }
@@ -139,7 +173,13 @@ class MainActivity : ComponentActivity() {
                         CrashDialog(text) { CrashLog.clear(this@MainActivity); crashText = null }
                     }
                 }
+                if (locked.value && settings.lockEnabled) {
+                    BackHandler { moveTaskToBack(true) }
+                    LockScreen { pin -> settings.checkPin(pin).also { ok -> if (ok) locked.value = false } }
+                }
+              }
             }
+          }
         }
     }
 }
@@ -240,7 +280,11 @@ private fun OctaviaNav(
                 onUser = ::user,
                 onSignOut = onSignOut,
                 onNewRepo = { nav.navigate("newRepo") },
+                onSettings = { nav.navigate("settings") },
             )
+        }
+        composable("settings") {
+            SettingsScreen(onBack = ::back, onSignOut = onSignOut)
         }
         composable("newRepo") {
             NewRepoScreen(

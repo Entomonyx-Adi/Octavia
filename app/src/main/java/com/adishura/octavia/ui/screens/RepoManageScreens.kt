@@ -63,6 +63,7 @@ import com.adishura.octavia.ui.components.LoadView
 import com.adishura.octavia.ui.components.LocalGitHub
 import com.adishura.octavia.ui.components.Tag
 import com.adishura.octavia.ui.components.rememberLoad
+import com.adishura.octavia.ui.components.readable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -104,7 +105,7 @@ fun NewRepoScreen(onBack: () -> Unit, onCreated: (Repo) -> Unit) {
         },
     ) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).readable().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             OutlinedTextField(
@@ -258,7 +259,7 @@ fun RepoSettingsScreen(
                 return@LoadView
             }
             Column(
-                Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).readable().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

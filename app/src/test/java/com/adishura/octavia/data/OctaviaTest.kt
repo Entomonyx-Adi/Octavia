@@ -139,4 +139,25 @@ class OctaviaTest {
         assertEquals(20, normalizeTopics((1..30).joinToString(",") { "t$it" }).size)
         assertTrue(normalizeTopics(" , ,").isEmpty())
     }
+
+    @Test fun zoomSnaps() {
+        assertEquals(1.0f, snapZoom(0.4f))
+        assertEquals(1.5f, snapZoom(1.45f))
+        assertEquals(1.75f, snapZoom(9f))
+    }
+
+    @Test fun pinRules() {
+        assertNull(pinProblem("1234"))
+        assertNull(pinProblem("12345678"))
+        assertTrue(pinProblem("123") != null)
+        assertTrue(pinProblem("123456789") != null)
+        assertTrue(pinProblem("12a4") != null)
+    }
+
+    @Test fun pinHashIsSaltedAndStable() {
+        assertEquals(hashPin("1234", "s1"), hashPin("1234", "s1"))
+        assertFalse(hashPin("1234", "s1") == hashPin("1234", "s2"))
+        assertFalse(hashPin("1234", "s1") == hashPin("1235", "s1"))
+        assertEquals(64, hashPin("1234", "s1").length)
+    }
 }

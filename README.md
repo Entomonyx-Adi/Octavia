@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Adishura-05/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20VII-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC VII"></a>
+  <a href="https://github.com/Adishura-05/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20VIII-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC VIII"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-AAB6FF?style=flat-square&labelColor=1B1B1F&logo=android&logoColor=white" alt="Android 8.0 or newer">
   <img src="https://img.shields.io/badge/Material-You-C59BFF?style=flat-square&labelColor=1B1B1F&logo=materialdesign&logoColor=white" alt="Material You">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-A0A0A8?style=flat-square&labelColor=1B1B1F" alt="Apache 2.0 licence"></a>
@@ -62,6 +62,7 @@ It was built from scratch in Kotlin with stability first: it keeps working offli
 | Repository settings | Description, website, topics, rename, visibility, archive, delete |
 | File viewer | Code with line numbers, Markdown, images and SVG, copy |
 | Profile | Any user's profile, chart and repositories |
+| Settings | Zoom, colours, app lock, sign out |
 
 </details>
 
@@ -100,6 +101,21 @@ Before anything is sent you see the folder, branch and commit message, and a war
 4. Tap **⋮ → Publish**. GitHub creates the tag and the release goes live.
 
 Each attached file shows its size, download count and SHA-256 checksum.
+
+</details>
+
+<details>
+<summary><b>Tablets and classroom panels</b></summary>
+
+| Feature | What it does |
+|:--|:--|
+| Side rail | On wide screens the tabs move to a rail on the left |
+| Readable columns | Content stays in a centred column instead of stretching across the screen |
+| Zoom | **Settings → Zoom**: 100% to 175%. Text, buttons and READMEs grow together. 150% suits most panels. |
+| Colours | **Settings → Colours**: wallpaper colours, or Octavia's indigo on panels without them |
+| App lock | **Settings → App lock**: a PIN when Octavia opens or returns after 2 minutes. Signing out clears it. |
+
+Tested target: Android 13 interactive panels (for example Z-7500). Works anywhere Octavia installs.
 
 </details>
 
@@ -245,6 +261,7 @@ Keep a private backup of the keystore and its password: without them, existing i
 
 | Release | Title | Date |
 |:--|:--|:--|
+| RC VIII | Lighthouse | 8 Dec 2026 |
 | RC VII | Leviathan | 8 Dec 2026 |
 | RC VI | Kraken | 8 Dec 2026 |
 | RC V | Tidal | 7 Dec 2026 |
