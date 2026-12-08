@@ -13,6 +13,11 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -23,17 +28,33 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Set up signing key
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "Signed with the release key." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::No signing secrets: this APK uses a debug key and can't update the official app."
+            echo "Debug-signed build (no signing secrets)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Test, lint and build
         run: |
           chmod +x gradlew
           ./gradlew testDebugUnitTest lintRelease assembleRelease --no-daemon
           mv app/build/outputs/apk/release/app-release.apk Octavia.apk
           sha256sum Octavia.apk > SHA256SUMS.txt
+          sha1sum Octavia.apk > SHA1SUMS.txt
+          cat SHA1SUMS.txt SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
           name: Octavia
-          path: Octavia.apk
+          path: |
+            Octavia.apk
+            SHA256SUMS.txt
+            SHA1SUMS.txt
 
       - name: Upload lint and test reports
         if: always()
@@ -51,4 +72,9 @@ jobs:
           files: |
             Octavia.apk
             SHA256SUMS.txt
+            SHA1SUMS.txt
           generate_release_notes: false
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"

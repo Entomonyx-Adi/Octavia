@@ -17,23 +17,25 @@ android {
         versionName = "RC VI"
     }
 
+    // Release signing comes from GitHub Secrets (see README → For Developers).
+    // Without them (local builds, forks, pull requests) the APK is signed with the
+    // debug key so it still installs for testing, but it can't update the official app.
+    val keystoreFile = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() && file(it).exists() }
     signingConfigs {
-        // Shared signing key kept in the repo so every CI build can update the last one.
-        create("shared") {
-            storeFile = file("octavia-shared.jks")
-            storePassword = "octavia"
-            keyAlias = "octavia"
-            keyPassword = "octavia"
+        if (keystoreFile != null) {
+            create("release") {
+                storeFile = file(keystoreFile)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("shared")
-        }
-        debug {
-            signingConfig = signingConfigs.getByName("shared")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

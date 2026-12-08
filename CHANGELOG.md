@@ -40,6 +40,12 @@
 - Files stream straight from your phone to GitHub, so large files (up to 25 MB) don't load into memory at once.
 - Upload controls only appear on repositories you can write to.
 
+**Security**
+- Release builds are now signed with a private key kept in GitHub Secrets. The old shared key has been removed from the repository.
+- Builds without the secrets (forks, pull requests) use a debug key and can't update the official app.
+- Releases include `SHA1SUMS.txt` alongside `SHA256SUMS.txt`.
+- Coming from an earlier build? Uninstall it once before installing RC VI.
+
 ## RC V · Tidal
 
 *7 December 2026*
