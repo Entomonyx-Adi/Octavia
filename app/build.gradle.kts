@@ -13,8 +13,8 @@ android {
         applicationId = "com.adishura.octavia"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "RC VI"
+        versionCode = 8
+        versionName = "RC VII"
     }
 
     // Release signing comes from GitHub Secrets (see README → For Developers).

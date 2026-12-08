@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Adishura-05/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20VI-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC VI"></a>
+  <a href="https://github.com/Adishura-05/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20VII-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC VII"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-AAB6FF?style=flat-square&labelColor=1B1B1F&logo=android&logoColor=white" alt="Android 8.0 or newer">
   <img src="https://img.shields.io/badge/Material-You-C59BFF?style=flat-square&labelColor=1B1B1F&logo=materialdesign&logoColor=white" alt="Material You">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-A0A0A8?style=flat-square&labelColor=1B1B1F" alt="Apache 2.0 licence"></a>
@@ -53,12 +53,13 @@ It was built from scratch in Kotlin with stability first: it keeps working offli
 | Screen | What you can do |
 |:--|:--|
 | Home | Profile, follower counts, live contribution chart, recently updated repos |
-| Repos | All your repositories, filtered by Public, Private or Forks |
+| Repos | All your repositories, filtered by Public, Private or Forks; create a new one |
 | Stars | Everything you have starred |
 | Inbox | Notifications, Unread or All, mark all as read |
 | Search | Repositories and people |
 | Repository | README, file browser, releases, upload files, pull to refresh, star or unstar, open on GitHub |
 | Release | Notes, attached files with SHA-256, attach files, edit, publish or delete |
+| Repository settings | Description, website, topics, rename, visibility, archive, delete |
 | File viewer | Code with line numbers, Markdown, images and SVG, copy |
 | Profile | Any user's profile, chart and repositories |
 
@@ -103,6 +104,18 @@ Each attached file shows its size, download count and SHA-256 checksum.
 </details>
 
 <details>
+<summary><b>Managing repositories</b></summary>
+
+| Task | In Octavia |
+|:--|:--|
+| Create | **Repos → New**: name, description, public or private, README, licence (Apache 2.0 by default) and .gitignore |
+| Edit details | Repository **⋮ → Settings → Details**: description, website, topics |
+| Rename, visibility, archive | Repository **⋮ → Settings**, each with a confirm step |
+| Delete | **Settings → Danger zone**: type the full name to confirm. Needs a token with `delete_repo`; archive is offered first. |
+
+</details>
+
+<details>
 <summary><b>What the token can do</b></summary>
 
 | Permission | Why |
@@ -110,6 +123,7 @@ Each attached file shows its size, download count and SHA-256 checksum.
 | `repo` | Read your repositories, including private ones, upload files, manage releases, and star or unstar |
 | `notifications` | Show your inbox and mark it as read |
 | `read:user` | Show your profile and contribution chart |
+| `delete_repo` (optional) | Only if you want to delete repositories from Octavia. Leave it off otherwise. |
 
 The token is encrypted on your phone with the Android Keystore and is only ever sent to `api.github.com`. Signing out removes it. You can revoke it any time in GitHub settings.
 
@@ -231,6 +245,7 @@ Keep a private backup of the keystore and its password: without them, existing i
 
 | Release | Title | Date |
 |:--|:--|:--|
+| RC VII | Leviathan | 8 Dec 2026 |
 | RC VI | Kraken | 8 Dec 2026 |
 | RC V | Tidal | 7 Dec 2026 |
 | RC IV | Tetrix | 7 Dec 2026 |

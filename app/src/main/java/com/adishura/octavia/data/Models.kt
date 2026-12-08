@@ -46,6 +46,8 @@ data class Repo(
     val license: License? = null,
     val topics: List<String> = emptyList(),
     val permissions: RepoPermissions? = null,
+    val archived: Boolean = false,
+    val homepage: String? = null,
 )
 
 @Serializable

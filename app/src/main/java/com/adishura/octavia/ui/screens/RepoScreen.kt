@@ -25,6 +25,10 @@ import com.adishura.octavia.ui.components.rememberPager
 import com.adishura.octavia.ui.components.AutoLoad
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import com.adishura.octavia.ui.upload.UploadSheet
 import com.adishura.octavia.ui.upload.UploadViewModel
 import androidx.compose.foundation.horizontalScroll
@@ -104,6 +108,7 @@ fun RepoScreen(
     onSharedDone: () -> Unit = {},
     onRelease: (Long) -> Unit = {},
     onNewRelease: () -> Unit = {},
+    onSettings: () -> Unit = {},
 ) {
     val gh = LocalGitHub.current
     val context = LocalContext.current
@@ -113,7 +118,9 @@ fun RepoScreen(
     var tab by rememberSaveable { mutableIntStateOf(if (shared.isNotEmpty()) 1 else 0) }
     var path by rememberSaveable { mutableStateOf("") }
     // Everything on this page reloads together on pull-to-refresh; old content stays until new arrives.
-    val (repo, repoBusy) = rememberLoad("repo", owner, name, reload) { gh.repo(owner, name) }.keepingLast()
+    val repoVersion by RepoEvents.version.collectAsState()
+    var menu by remember { mutableStateOf(false) }
+    val (repo, repoBusy) = rememberLoad("repo", owner, name, reload, repoVersion) { gh.repo(owner, name) }.keepingLast()
     val (readme, readmeBusy) = rememberLoad("readme", owner, name, reload) { gh.readmeHtml(owner, name) }.keepingLast()
     val (files, filesBusy) = rememberLoad("files", owner, name, path, reload) { gh.contents(owner, name, path) }.keepingLast()
     val releaseVersion by ReleaseEvents.version.collectAsState()
@@ -184,8 +191,18 @@ fun RepoScreen(
                             else Icon(painterResource(R.drawable.ic_star_outline), "Star")
                         }
                     }
-                    IconButton(onClick = { openUrl(context, "https://github.com/$owner/$name") }) {
-                        Icon(painterResource(R.drawable.ic_open_in_new), "Open on GitHub")
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Open on GitHub") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_open_in_new), null) },
+                            onClick = { menu = false; openUrl(context, "https://github.com/$owner/$name") },
+                        )
+                        if ((repo as? Load.Done)?.value?.permissions?.admin == true) DropdownMenuItem(
+                            text = { Text("Settings") },
+                            leadingIcon = { Icon(Icons.Filled.Settings, null) },
+                            onClick = { menu = false; onSettings() },
+                        )
                     }
                 },
             )

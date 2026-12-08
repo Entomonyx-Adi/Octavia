@@ -194,6 +194,59 @@ class GitHub(
         call("/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}", method = "PUT", body = body, slow = true)
     }
 
+    // ---- Repository lifecycle ----
+    suspend fun gitignoreTemplates(): List<String> = get("/gitignore/templates")
+
+    suspend fun createRepo(
+        name: String, description: String, private: Boolean,
+        readme: Boolean, license: String, gitignore: String,
+    ): Repo {
+        val body = buildJsonObject {
+            put("name", name); put("description", description); put("private", private)
+            // Templates need an initial commit to land in.
+            put("auto_init", readme || license.isNotEmpty() || gitignore.isNotEmpty())
+            if (license.isNotEmpty()) put("license_template", license)
+            if (gitignore.isNotEmpty()) put("gitignore_template", gitignore)
+        }.toString().toRequestBody(jsonType)
+        return json.decodeFromString(call("/user/repos", method = "POST", body = body).second)
+    }
+
+    /** Changes only the fields passed (null = leave as is). */
+    suspend fun updateRepo(
+        owner: String, name: String,
+        newName: String? = null, description: String? = null, homepage: String? = null,
+        private: Boolean? = null, archived: Boolean? = null,
+    ): Repo {
+        val body = buildJsonObject {
+            newName?.let { put("name", it) }
+            description?.let { put("description", it) }
+            homepage?.let { put("homepage", it) }
+            private?.let { put("private", it) }
+            archived?.let { put("archived", it) }
+        }.toString().toRequestBody(jsonType)
+        return json.decodeFromString(call("/repos/${enc(owner)}/${enc(name)}", method = "PATCH", body = body).second)
+    }
+
+    suspend fun setTopics(owner: String, name: String, topics: List<String>) {
+        val body = buildJsonObject {
+            put("names", kotlinx.serialization.json.JsonArray(topics.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+        }.toString().toRequestBody(jsonType)
+        call("/repos/${enc(owner)}/${enc(name)}/topics", method = "PUT", body = body)
+    }
+
+    /** Needs a token with the delete_repo permission. */
+    suspend fun deleteRepo(owner: String, name: String) {
+        try {
+            call("/repos/${enc(owner)}/${enc(name)}", method = "DELETE")
+        } catch (e: GitHubException) {
+            if (e.code == 403 || e.code == 404) throw GitHubException(
+                e.code,
+                "Your token isn't allowed to delete repositories. Create a classic token with the delete_repo permission, or delete it on github.com.",
+            )
+            throw e
+        }
+    }
+
     // ---- Releases ----
     suspend fun releases(owner: String, name: String, page: Int): List<Release> =
         get("/repos/${enc(owner)}/${enc(name)}/releases?per_page=$PER_PAGE&page=$page")

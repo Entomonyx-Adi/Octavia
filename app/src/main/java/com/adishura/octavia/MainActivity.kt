@@ -5,6 +5,8 @@ import android.widget.Toast
 import androidx.core.content.IntentCompat
 import androidx.compose.runtime.LaunchedEffect
 import com.adishura.octavia.ui.screens.PickRepoScreen
+import com.adishura.octavia.ui.screens.NewRepoScreen
+import com.adishura.octavia.ui.screens.RepoSettingsScreen
 import com.adishura.octavia.ui.screens.ReleaseScreen
 import com.adishura.octavia.ui.screens.ReleaseEditScreen
 import android.net.Uri
@@ -237,6 +239,26 @@ private fun OctaviaNav(
                 onRepoName = ::repo,
                 onUser = ::user,
                 onSignOut = onSignOut,
+                onNewRepo = { nav.navigate("newRepo") },
+            )
+        }
+        composable("newRepo") {
+            NewRepoScreen(
+                onBack = ::back,
+                onCreated = { r ->
+                    nav.navigate("repo/${e(r.owner.login)}/${e(r.name)}") { popUpTo("newRepo") { inclusive = true } }
+                },
+            )
+        }
+        composable("repoSettings/{owner}/{name}") { b ->
+            val owner = b.arguments?.getString("owner").orEmpty()
+            val name = b.arguments?.getString("name").orEmpty()
+            RepoSettingsScreen(
+                owner, name,
+                onBack = ::back,
+                // The old repo page is stale after a rename or delete: rebuild from Home.
+                onRenamed = { newName -> nav.navigate("repo/${e(owner)}/${e(newName)}") { popUpTo("main") } },
+                onDeleted = { nav.popBackStack("main", inclusive = false) },
             )
         }
         composable("pick") {
@@ -259,6 +281,7 @@ private fun OctaviaNav(
                 onSharedDone = clearShared,
                 onRelease = { id -> nav.navigate("release/${e(owner)}/${e(name)}/$id") },
                 onNewRelease = { nav.navigate("releaseEdit/${e(owner)}/${e(name)}") },
+                onSettings = { nav.navigate("repoSettings/${e(owner)}/${e(name)}") },
                 onBack = ::back,
                 onUser = ::user,
                 onFile = { r, item ->

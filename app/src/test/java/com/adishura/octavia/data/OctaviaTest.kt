@@ -123,4 +123,20 @@ class OctaviaTest {
         assertTrue(r.draft)
         assertEquals("sha256:ab", r.assets[0].digest)
     }
+
+    @Test fun repoNames() {
+        assertNull(repoNameProblem("Octavia"))
+        assertEquals("Phyto-Helios", normalizeRepoName("Phyto Helios"))
+        assertEquals("a-b.c_d", normalizeRepoName(" a/b.c_d "))
+        assertTrue(repoNameProblem("")!!.startsWith("Enter"))
+        assertTrue(repoNameProblem("x.git") != null)
+        assertTrue(repoNameProblem("..") != null)
+        assertTrue(repoNameProblem("a".repeat(101)) != null)
+    }
+
+    @Test fun topics() {
+        assertEquals(listOf("android", "kotlin", "material-you"), normalizeTopics("Android, kotlin  Material_You, android"))
+        assertEquals(20, normalizeTopics((1..30).joinToString(",") { "t$it" }).size)
+        assertTrue(normalizeTopics(" , ,").isEmpty())
+    }
 }

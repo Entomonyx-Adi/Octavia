@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -75,12 +76,14 @@ private fun TabScaffold(
     title: String,
     onRefresh: () -> Unit,
     actions: @Composable () -> Unit = {},
+    fab: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
+        floatingActionButton = fab,
         topBar = {
             TopAppBar(
                 title = { Text(title, style = MaterialTheme.typography.titleLarge) },
@@ -107,7 +110,8 @@ fun HomeTab(onRepo: (Repo) -> Unit, onSignOut: () -> Unit) {
     val chart = rememberLoad("chart", login, reload) {
         gh.contributions(login ?: throw IllegalStateException("Loading…"))
     }
-    val repos = rememberLoad("recent", reload) { gh.myRepos(1).take(8) }
+    val repoVersion by RepoEvents.version.collectAsState()
+    val repos = rememberLoad("recent", reload, repoVersion) { gh.myRepos(1).take(8) }
 
     TabScaffold(
         title = "Octavia",
@@ -142,18 +146,28 @@ fun HomeTab(onRepo: (Repo) -> Unit, onSignOut: () -> Unit) {
 }
 
 @Composable
-fun ReposTab(onRepo: (Repo) -> Unit) {
+fun ReposTab(onRepo: (Repo) -> Unit, onNewRepo: () -> Unit) {
     val gh = LocalGitHub.current
     var reload by rememberSaveable { mutableIntStateOf(0) }
+    val repoVersion by RepoEvents.version.collectAsState()
     var filter by rememberSaveable { mutableStateOf("All") }
     val visibility = when (filter) { "Public" -> "public"; "Private" -> "private"; else -> "all" }
-    val pager = rememberPager<Repo>("repos", visibility, reload, key = { it.id }) { gh.myRepos(it, visibility) }
+    val pager = rememberPager<Repo>("repos", visibility, reload, repoVersion, key = { it.id }) { gh.myRepos(it, visibility) }
     val state by pager.state.collectAsState()
     val shown = if (filter == "Forks") state.copy(items = state.items.filter { it.fork }) else state
     val list = rememberLazyListState()
     AutoLoad(list, pager)
 
-    TabScaffold("Repositories", { reload++ }) {
+    TabScaffold(
+        "Repositories", { reload++ },
+        fab = {
+            androidx.compose.material3.ExtendedFloatingActionButton(
+                onClick = onNewRepo,
+                icon = { Icon(androidx.compose.material.icons.Icons.Filled.Add, null) },
+                text = { Text("New") },
+            )
+        },
+    ) {
         LazyColumn(Modifier.fillMaxSize(), state = list) {
             item(key = "__filters") {
                 Row(

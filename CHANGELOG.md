@@ -1,6 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
+  <a href="#rc-vii--leviathan">RC VII</a> ·
   <a href="#rc-vi--kraken">RC VI</a> ·
   <a href="#rc-v--tidal">RC V</a> ·
   <a href="#rc-iv--tetrix">RC IV</a> ·
@@ -13,12 +14,27 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
+| RC VII | Leviathan | 8 Dec 2026 | Create, edit, archive and delete repositories |
 | RC VI | Kraken | 8 Dec 2026 | Upload files, releases, terminal octopus icon |
 | RC V | Tidal | 7 Dec 2026 | Pull to refresh on repository pages |
 | RC IV | Tetrix | 7 Dec 2026 | Compact top bar, wallpaper-coloured icon |
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
+
+## RC VII · Leviathan
+
+*8 December 2026*
+
+**Added**
+- **New repository** from the Repos tab: name, description, public or private, README, licence (Apache 2.0 by default) and .gitignore.
+- Repository **Settings** (⋮ menu, admins only): description, website and topics.
+- **Rename**, **make public or private**, and **archive or unarchive**, each with a confirm step.
+- **Delete** in a Danger zone: archive is offered first, and the full name must be typed to confirm. Needs a token with `delete_repo`.
+
+**Changed**
+- Lists and repository pages refresh by themselves after a repository is created, changed or deleted.
+- Repository page actions moved into a ⋮ menu (Open on GitHub, Settings).
 
 ## RC VI · Kraken
 

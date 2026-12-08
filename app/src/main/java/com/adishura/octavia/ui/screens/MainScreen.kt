@@ -45,6 +45,7 @@ fun MainScreen(
     onRepoName: (owner: String, name: String) -> Unit,
     onUser: (String) -> Unit,
     onSignOut: () -> Unit,
+    onNewRepo: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(
@@ -65,7 +66,7 @@ fun MainScreen(
         Box(Modifier.fillMaxSize().padding(pad)) {
             when (tab) {
                 0 -> HomeTab(onRepo, onSignOut)
-                1 -> ReposTab(onRepo)
+                1 -> ReposTab(onRepo, onNewRepo)
                 2 -> StarsTab(onRepo)
                 3 -> InboxTab(onRepoName)
                 4 -> SearchTab(onRepo, onUser)
