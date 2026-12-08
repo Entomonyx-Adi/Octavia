@@ -1,6 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
+  <a href="#rc-ix--pearl">RC IX</a> ·
   <a href="#rc-viii--lighthouse">RC VIII</a> ·
   <a href="#rc-vii--leviathan">RC VII</a> ·
   <a href="#rc-vi--kraken">RC VI</a> ·
@@ -15,6 +16,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
+| RC IX | Pearl | 8 Dec 2026 | Minimal Settings: sliders, plain lists, section icons |
 | RC VIII | Lighthouse | 8 Dec 2026 | Classroom panels, authenticator lock, 76% smaller APK |
 | RC VII | Leviathan | 8 Dec 2026 | Create, edit, archive and delete repositories |
 | RC VI | Kraken | 8 Dec 2026 | Upload files, releases, terminal octopus icon |
@@ -23,6 +25,19 @@
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
+
+## RC IX · Pearl
+
+*8 December 2026*
+
+**Changed**
+- **Settings redesigned to be minimal**: no boxed cards or pill buttons. Each section has a small icon and title, separated by thin lines.
+- **Zoom** is now a slider (100%, 125%, 150%, 175%). The new size applies when you lift your finger, so the screen doesn't jump while dragging.
+- **App lock** is a plain list with radio buttons: Off, PIN and Authenticator, now spelled out in full.
+- **Lock again after** is a slider: every time, 5, 10, 15, 30 minutes or 1 hour. Choosing "every time" shows a note that the file picker counts as leaving.
+
+**Fixed**
+- "Authenticator" was cut off in the lock options.
 
 ## RC VIII · Lighthouse
 

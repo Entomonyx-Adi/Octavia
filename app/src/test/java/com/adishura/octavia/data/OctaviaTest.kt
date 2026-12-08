@@ -192,4 +192,8 @@ class OctaviaTest {
         assertTrue(u.startsWith("otpauth://totp/Octavia:GitHub%20on%20Android?secret=ABC"))
         assertTrue(u.contains("issuer=Octavia"))
     }
+
+    @Test fun relockStops() {
+        assertEquals(listOf(0, 5, 10, 15, 30, 60), RELOCK_MINUTES)
+    }
 }

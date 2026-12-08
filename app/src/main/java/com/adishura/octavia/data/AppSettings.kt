@@ -20,8 +20,8 @@ import javax.crypto.spec.GCMParameterSpec
 /** Zoom steps offered in Settings. 1.0 = normal; larger for classroom panels. */
 val ZOOM_STEPS = listOf(1.0f, 1.25f, 1.5f, 1.75f)
 
-/** Minutes Octavia can stay closed before it locks again. */
-val RELOCK_MINUTES = listOf(1, 5, 15, 60)
+/** Minutes Octavia can stay closed before it locks again. 0 = every time it's left. */
+val RELOCK_MINUTES = listOf(0, 5, 10, 15, 30, 60)
 
 /** Clamp any stored value to a supported zoom step. Pure, unit-tested. */
 fun snapZoom(v: Float): Float = ZOOM_STEPS.minBy { kotlin.math.abs(it - v) }

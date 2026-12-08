@@ -16,6 +16,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import kotlin.math.roundToInt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +67,7 @@ import com.adishura.octavia.data.UnlockResult
 import androidx.compose.ui.graphics.asImageBitmap
 import com.adishura.octavia.data.pinProblem
 import com.adishura.octavia.ui.components.LocalAppSettings
+import com.adishura.octavia.ui.components.OctaviaIcons
 import com.adishura.octavia.ui.components.readable
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,6 +77,8 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
     var setPin by remember { mutableStateOf(false) }
     var linkAuth by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
+    // Zoom is applied when the finger lifts: rescaling the whole app mid-drag would jump under the finger.
+    var zoomIndex by remember(settings.zoom) { mutableFloatStateOf(ZOOM_STEPS.indexOf(settings.zoom).coerceAtLeast(0).toFloat()) }
 
     Scaffold(
         topBar = {
@@ -72,85 +88,81 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
             )
         },
     ) { pad ->
-        Column(
-            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).readable().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Card("Zoom", "Makes text and buttons bigger together. Use 150% or more on classroom panels.") {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    ZOOM_STEPS.forEachIndexed { i, z ->
-                        SegmentedButton(
-                            selected = settings.zoom == z,
-                            onClick = { settings.changeZoom(z) },
-                            shape = SegmentedButtonDefaults.itemShape(i, ZOOM_STEPS.size),
-                        ) { Text("${(z * 100).toInt()}%") }
-                    }
-                }
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).readable().padding(bottom = 24.dp)) {
+            Section(OctaviaIcons.ZoomIn, "Zoom", "Bigger text and buttons, for panels.") {
+                StepSlider(
+                    label = "Size",
+                    value = "${(ZOOM_STEPS[zoomIndex.roundToInt()] * 100).toInt()}%",
+                    index = zoomIndex,
+                    count = ZOOM_STEPS.size,
+                    ticks = ZOOM_STEPS.map { "${(it * 100).toInt()}" },
+                    onChange = { zoomIndex = it },
+                    onDone = { settings.changeZoom(ZOOM_STEPS[zoomIndex.roundToInt()]) },
+                )
             }
+            SectionDivider()
 
-            Card(
-                "Colours",
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-                    "Use your wallpaper's colours, or Octavia's indigo. Some panels have no wallpaper colours and show plain purple: pick indigo there."
-                else "This Android version has no wallpaper colours, so Octavia's indigo is used.",
-            ) {
+            val canUseWallpaper = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            Section(OctaviaIcons.Palette, "Colours", null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Wallpaper colours", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Switch(
-                        checked = settings.wallpaperColours,
+                        checked = settings.wallpaperColours && canUseWallpaper,
                         onCheckedChange = settings::changeWallpaperColours,
-                        enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                        enabled = canUseWallpaper,
                     )
                 }
+                Note(if (canUseWallpaper) "Off uses Octavia indigo." else "Not available on this Android version.")
             }
+            SectionDivider()
 
-            Card(
-                "App lock",
-                "Locks Octavia when it opens, and again after it has been closed for a while. Useful on a shared classroom panel.",
-            ) {
-                val modes = listOf(LockMode.OFF to "Off", LockMode.PIN to "PIN", LockMode.AUTHENTICATOR to "Authenticator")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    modes.forEachIndexed { i, (m, label) ->
-                        SegmentedButton(
-                            selected = settings.lockMode == m,
-                            onClick = {
-                                when (m) {
-                                    LockMode.OFF -> settings.clearLock()
-                                    LockMode.PIN -> setPin = true
-                                    LockMode.AUTHENTICATOR -> linkAuth = true
-                                }
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(i, modes.size),
-                        ) { Text(label) }
-                    }
-                }
-                when (settings.lockMode) {
-                    LockMode.PIN -> TextButton(onClick = { setPin = true }) { Text("Change PIN") }
-                    LockMode.AUTHENTICATOR -> TextButton(onClick = { linkAuth = true }) { Text("Link a different authenticator") }
-                    LockMode.OFF -> {}
-                }
+            Section(Icons.Outlined.Lock, "App lock", null) {
+                LockRow(OctaviaIcons.LockOpen, "Off", null, settings.lockMode == LockMode.OFF) { settings.clearLock() }
+                LockRow(OctaviaIcons.Dialpad, "PIN", null, settings.lockMode == LockMode.PIN) { setPin = true }
+                LockRow(
+                    OctaviaIcons.Shield, "Authenticator", "Stratum, Aegis or any 2FA app",
+                    settings.lockMode == LockMode.AUTHENTICATOR,
+                ) { linkAuth = true }
+
                 if (settings.lockEnabled) {
-                    Text("Lock again after it's closed for", style = MaterialTheme.typography.bodyMedium)
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        RELOCK_MINUTES.forEachIndexed { i, m ->
-                            SegmentedButton(
-                                selected = settings.relockMinutes == m,
-                                onClick = { settings.changeRelock(m) },
-                                shape = SegmentedButtonDefaults.itemShape(i, RELOCK_MINUTES.size),
-                            ) { Text(if (m < 60) "$m min" else "1 hour") }
-                        }
+                    Spacer(Modifier.size(12.dp))
+                    var relockIndex by remember(settings.relockMinutes) {
+                        mutableFloatStateOf(RELOCK_MINUTES.indexOf(settings.relockMinutes).coerceAtLeast(0).toFloat())
+                    }
+                    StepSlider(
+                        label = "Lock again after",
+                        value = relockText(RELOCK_MINUTES[relockIndex.roundToInt()]),
+                        index = relockIndex,
+                        count = RELOCK_MINUTES.size,
+                        ticks = RELOCK_MINUTES.map { if (it == 0) "Now" else if (it == 60) "1h" else "$it" },
+                        onChange = { relockIndex = it; settings.changeRelock(RELOCK_MINUTES[it.roundToInt()]) },
+                        onDone = {},
+                    )
+                    if (settings.relockMinutes == 0) {
+                        Spacer(Modifier.size(6.dp))
+                        Note("Locks whenever you leave Octavia, even briefly for the file picker.")
+                    }
+                    when (settings.lockMode) {
+                        LockMode.PIN -> LinkRow("Change PIN") { setPin = true }
+                        LockMode.AUTHENTICATOR -> LinkRow("Link a different authenticator") { linkAuth = true }
+                        LockMode.OFF -> {}
                     }
                 }
             }
+            SectionDivider()
 
-            Card("Account", "Signing out removes your token from this device.") {
-                OutlinedButton(
-                    onClick = { confirmSignOut = true },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            Section(Icons.Outlined.Person, "Account", null) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable { confirmSignOut = true }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(painterResource(R.drawable.ic_logout), null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Sign out")
+                    Icon(painterResource(R.drawable.ic_logout), null, tint = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.width(14.dp))
+                    Text("Sign out", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -167,14 +179,94 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
     )
 }
 
+private fun relockText(min: Int) = when (min) {
+    0 -> "Every time"
+    60 -> "1 hour"
+    else -> "$min min"
+}
+
+private val INDENT = 36.dp
+
+/** Section: small icon + title, content indented under the title. No card outline. */
 @Composable
-private fun Card(title: String, note: String, content: @Composable () -> Unit) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun Section(icon: ImageVector, title: String, note: String?, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(14.dp))
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Column(Modifier.padding(start = INDENT, top = 10.dp)) {
+            note?.let { Note(it); Spacer(Modifier.size(8.dp)) }
             content()
         }
+    }
+}
+
+@Composable
+private fun SectionDivider() = HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+@Composable
+private fun Note(text: String) =
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** Slider with fixed stops, its value on the right and stop labels underneath. */
+@Composable
+private fun StepSlider(
+    label: String,
+    value: String,
+    index: Float,
+    count: Int,
+    ticks: List<String>,
+    onChange: (Float) -> Unit,
+    onDone: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    }
+    Slider(
+        value = index,
+        onValueChange = { onChange(it.roundToInt().toFloat()) },
+        onValueChangeFinished = onDone,
+        valueRange = 0f..(count - 1).toFloat(),
+        steps = (count - 2).coerceAtLeast(0),
+    )
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        ticks.forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+/** One choice in a plain list, with a radio dot. */
+@Composable
+private fun LockRow(icon: ImageVector, title: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
+    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        RadioButton(selected = selected, onClick = null)
+    }
+}
+
+@Composable
+private fun LinkRow(text: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, Modifier.weight(1f), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.primary)
     }
 }
 
