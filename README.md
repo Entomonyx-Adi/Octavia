@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Adishura-05/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20IX-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC IX"></a>
+  <a href="https://github.com/Adishura-05/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20X-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC X"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-AAB6FF?style=flat-square&labelColor=1B1B1F&logo=android&logoColor=white" alt="Android 8.0 or newer">
   <img src="https://img.shields.io/badge/Material-You-C59BFF?style=flat-square&labelColor=1B1B1F&logo=materialdesign&logoColor=white" alt="Material You">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-A0A0A8?style=flat-square&labelColor=1B1B1F" alt="Apache 2.0 licence"></a>
@@ -128,6 +128,8 @@ Tested target: Android 13 interactive panels (for example Z-7500). Works anywher
 | Edit details | Repository **⋮ → Settings → Details**: description, website, topics |
 | Rename, visibility, archive | Repository **⋮ → Settings**, each with a confirm step |
 | Delete | **Settings → Danger zone**: type the full name to confirm. Needs a token with `delete_repo`; archive is offered first. |
+| Restore a deleted file | Repository **⋮ → Deleted files**: files deleted in the last 50 commits. Tap one to put it back as a new commit. |
+| Restore a deleted repository | **Settings → Account → Deleted repositories** opens GitHub's restore page. GitHub keeps them for 90 days. |
 
 </details>
 
@@ -261,6 +263,7 @@ Keep a private backup of the keystore and its password: without them, existing i
 
 | Release | Title | Date |
 |:--|:--|:--|
+| RC X | Salvage | 12 Dec 2026 |
 | RC IX | Pearl | 8 Dec 2026 |
 | RC VIII | Lighthouse | 8 Dec 2026 |
 | RC VII | Leviathan | 8 Dec 2026 |

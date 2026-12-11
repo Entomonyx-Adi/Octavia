@@ -196,4 +196,34 @@ class OctaviaTest {
     @Test fun relockStops() {
         assertEquals(listOf(0, 5, 10, 15, 30, 60), RELOCK_MINUTES)
     }
+
+    // ---- RC X: deleted files ----
+    @Test fun lookbackUsesParentOfOldest() {
+        val commits = listOf(CommitRef("c3", listOf(ShaRef("c2"))), CommitRef("c2", listOf(ShaRef("c1"))))
+        assertEquals("c1", lookbackBase(commits))
+    }
+
+    @Test fun lookbackAtRootCommit() {
+        assertEquals("c1", lookbackBase(listOf(CommitRef("c2", listOf(ShaRef("c1"))), CommitRef("c1"))))
+        assertEquals(null, lookbackBase(listOf(CommitRef("c1"))))
+        assertEquals(null, lookbackBase(emptyList()))
+    }
+
+    @Test fun onlyRemovedFilesCount() {
+        val c = Compare(listOf(
+            CompareFile("src/b.kt", "removed"), CompareFile("A.md", "removed"),
+            CompareFile("x.kt", "modified"), CompareFile("y.kt", "renamed"), CompareFile("z.kt", "added"),
+        ))
+        val d = deletedFiles(c, "base")
+        assertEquals(listOf("A.md", "src/b.kt"), d.map { it.path })
+        assertEquals("src", d[1].folder); assertEquals("b.kt", d[1].name); assertEquals("", d[0].folder)
+        assertEquals("base", d[0].base)
+    }
+
+    @Test fun restoreModes() {
+        assertEquals("100644", restoreMode("file"))
+        assertEquals("120000", restoreMode("symlink"))
+        assertEquals(null, restoreMode("submodule"))
+        assertEquals(null, restoreMode("dir"))
+    }
 }

@@ -31,18 +31,12 @@ import androidx.compose.ui.semantics.Role
 import kotlin.math.roundToInt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -69,11 +63,15 @@ import com.adishura.octavia.data.pinProblem
 import com.adishura.octavia.ui.components.LocalAppSettings
 import com.adishura.octavia.ui.components.OctaviaIcons
 import com.adishura.octavia.ui.components.readable
+import com.adishura.octavia.ui.components.openUrl
+import com.adishura.octavia.data.DELETED_REPOS_URL
+import androidx.compose.ui.platform.LocalContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
     val settings = LocalAppSettings.current
+    val context = LocalContext.current
     var setPin by remember { mutableStateOf(false) }
     var linkAuth by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
@@ -152,6 +150,13 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
             SectionDivider()
 
             Section(Icons.Outlined.Person, "Account", null) {
+                LinkRow("Deleted repositories") { openUrl(context, DELETED_REPOS_URL) }
+                Text(
+                    "GitHub keeps deleted repositories for 90 days. Restore them there.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.size(8.dp))
                 Row(
                     Modifier
                         .fillMaxWidth()

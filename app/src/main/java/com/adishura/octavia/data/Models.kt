@@ -123,3 +123,16 @@ data class ContributionCalendar(
     val total: Int,
     val weeks: List<List<ContributionDay>>,
 )
+
+// ---- Deleted files (RC X) ----
+@Serializable
+data class ShaRef(val sha: String)
+
+@Serializable
+data class CommitRef(val sha: String, val parents: List<ShaRef> = emptyList())
+
+@Serializable
+data class CompareFile(val filename: String, val status: String)
+
+@Serializable
+data class Compare(val files: List<CompareFile> = emptyList())

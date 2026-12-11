@@ -110,6 +110,7 @@ fun RepoScreen(
     onRelease: (Long) -> Unit = {},
     onNewRelease: () -> Unit = {},
     onSettings: () -> Unit = {},
+    onDeletedFiles: () -> Unit = {},
 ) {
     val gh = LocalGitHub.current
     val context = LocalContext.current
@@ -123,7 +124,7 @@ fun RepoScreen(
     var menu by remember { mutableStateOf(false) }
     val (repo, repoBusy) = rememberLoad("repo", owner, name, reload, repoVersion) { gh.repo(owner, name) }.keepingLast()
     val (readme, readmeBusy) = rememberLoad("readme", owner, name, reload) { gh.readmeHtml(owner, name) }.keepingLast()
-    val (files, filesBusy) = rememberLoad("files", owner, name, path, reload) { gh.contents(owner, name, path) }.keepingLast()
+    val (files, filesBusy) = rememberLoad("files", owner, name, path, reload, repoVersion) { gh.contents(owner, name, path) }.keepingLast()
     val releaseVersion by ReleaseEvents.version.collectAsState()
     val releasePager = rememberPager<Release>("releases", owner, name, reload, releaseVersion, key = { it.id }) { gh.releases(owner, name, it) }
     val latestRelease = rememberLoad("latestRelease", owner, name, reload, releaseVersion) { gh.latestReleaseId(owner, name) }
@@ -198,6 +199,11 @@ fun RepoScreen(
                             text = { Text("Open on GitHub") },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_open_in_new), null) },
                             onClick = { menu = false; openUrl(context, "https://github.com/$owner/$name") },
+                        )
+                        if (canUpload) DropdownMenuItem(
+                            text = { Text("Deleted files") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_restore), null) },
+                            onClick = { menu = false; onDeletedFiles() },
                         )
                         if ((repo as? Load.Done)?.value?.permissions?.admin == true) DropdownMenuItem(
                             text = { Text("Settings") },

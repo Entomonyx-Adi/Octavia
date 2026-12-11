@@ -230,6 +230,67 @@ class GitHub(
         call("/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}", method = "PUT", body = body, slow = true)
     }
 
+    // ---- Deleted files ----
+    /** Files deleted from [branch] in its last [DELETED_LOOKBACK] commits. Two requests. */
+    suspend fun deletedFiles(owner: String, name: String, branch: String): List<DeletedFile> {
+        val r = "/repos/${enc(owner)}/${enc(name)}"
+        val commits: List<CommitRef> = try {
+            get("$r/commits?sha=${enc(branch)}&per_page=$DELETED_LOOKBACK")
+        } catch (e: GitHubException) {
+            if (e.code == 409) return emptyList() // empty repository
+            throw e
+        }
+        val head = commits.firstOrNull()?.sha ?: return emptyList()
+        val base = lookbackBase(commits) ?: return emptyList()
+        val compare: Compare = get("$r/compare/$base...$head")
+        return deletedFiles(compare, base)
+    }
+
+    /**
+     * Puts [file] back on [branch] as one new commit. The old copy is reused from git's
+     * history, so nothing is downloaded or uploaded and any size works.
+     */
+    suspend fun restoreFile(owner: String, name: String, branch: String, file: DeletedFile) {
+        val r = "/repos/${enc(owner)}/${enc(name)}"
+        if (pathInfo(owner, name, branch, file.path) != null)
+            throw GitHubException(409, "Something named ${file.name} exists there now. Rename or delete it first.")
+        val old = json.parseToJsonElement(
+            call("$r/contents/${encPath(file.path)}?ref=${enc(file.base)}").second
+        ).jsonObject
+        val blob = old["sha"]?.jsonPrimitive?.content
+        val mode = restoreMode(old["type"]?.jsonPrimitive?.content.orEmpty())
+        if (blob == null || mode == null) throw GitHubException(422, "${file.name} can't be restored from Octavia.")
+
+        val head = json.parseToJsonElement(call("$r/git/ref/heads/${encPath(branch)}").second)
+            .jsonObject["object"]!!.jsonObject["sha"]!!.jsonPrimitive.content
+        val tree = json.parseToJsonElement(call("$r/git/commits/$head").second)
+            .jsonObject["tree"]!!.jsonObject["sha"]!!.jsonPrimitive.content
+        val newTree = postSha("$r/git/trees", buildJsonObject {
+            put("base_tree", tree)
+            put("tree", kotlinx.serialization.json.buildJsonArray {
+                add(buildJsonObject { put("path", file.path); put("mode", mode); put("type", "blob"); put("sha", blob) })
+            })
+        })
+        val commit = postSha("$r/git/commits", buildJsonObject {
+            put("message", "Restore ${file.path}")
+            put("tree", newTree)
+            put("parents", kotlinx.serialization.json.buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive(head)) })
+        })
+        try {
+            call("$r/git/refs/heads/${encPath(branch)}", method = "PATCH",
+                body = buildJsonObject { put("sha", commit); put("force", false) }.toString().toRequestBody(jsonType))
+        } catch (e: GitHubException) {
+            // Someone pushed in between: nothing was changed, so trying again is safe.
+            if (e.code == 422) throw GitHubException(422, "The branch changed while restoring. Try again.")
+            throw e
+        }
+    }
+
+    private suspend fun postSha(path: String, body: kotlinx.serialization.json.JsonObject): String =
+        json.parseToJsonElement(
+            call(path, method = "POST", body = body.toString().toRequestBody(jsonType)).second
+        ).jsonObject["sha"]!!.jsonPrimitive.content
+
     // ---- Repository lifecycle ----
     suspend fun gitignoreTemplates(): List<String> = get("/gitignore/templates")
 

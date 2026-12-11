@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.core.content.IntentCompat
 import androidx.compose.runtime.LaunchedEffect
 import com.adishura.octavia.ui.screens.PickRepoScreen
+import com.adishura.octavia.ui.screens.DeletedFilesScreen
 import com.adishura.octavia.ui.screens.NewRepoScreen
 import com.adishura.octavia.ui.screens.RepoSettingsScreen
 import com.adishura.octavia.ui.screens.ReleaseScreen
@@ -324,6 +325,9 @@ private fun OctaviaNav(
                 onDeleted = { nav.popBackStack("main", inclusive = false) },
             )
         }
+        composable("deleted/{owner}/{name}") { b ->
+            DeletedFilesScreen(b.arguments?.getString("owner").orEmpty(), b.arguments?.getString("name").orEmpty(), onBack = ::back)
+        }
         composable("pick") {
             PickRepoScreen(
                 count = shared.size,
@@ -345,6 +349,7 @@ private fun OctaviaNav(
                 onRelease = { id -> nav.navigate("release/${e(owner)}/${e(name)}/$id") },
                 onNewRelease = { nav.navigate("releaseEdit/${e(owner)}/${e(name)}") },
                 onSettings = { nav.navigate("repoSettings/${e(owner)}/${e(name)}") },
+                onDeletedFiles = { nav.navigate("deleted/${e(owner)}/${e(name)}") },
                 onBack = ::back,
                 onUser = ::user,
                 onFile = { r, item ->

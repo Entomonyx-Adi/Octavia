@@ -1,6 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
+  <a href="#rc-x--salvage">RC X</a> ·
   <a href="#rc-ix--pearl">RC IX</a> ·
   <a href="#rc-viii--lighthouse">RC VIII</a> ·
   <a href="#rc-vii--leviathan">RC VII</a> ·
@@ -16,6 +17,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
+| RC X | Salvage | 12 Dec 2026 | Restore deleted files and repositories |
 | RC IX | Pearl | 8 Dec 2026 | Minimal Settings: sliders, plain lists, section icons |
 | RC VIII | Lighthouse | 8 Dec 2026 | Classroom panels, authenticator lock, 76% smaller APK |
 | RC VII | Leviathan | 8 Dec 2026 | Create, edit, archive and delete repositories |
@@ -25,6 +27,18 @@
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
+
+## RC X · Salvage
+
+*12 December 2026*
+
+**Added**
+- **Deleted files** (repository ⋮ menu, for repositories you can write to): lists files deleted in the last 50 commits. Tap one to put it back where it was, as a new commit. The old copy is reused from the repository's history, so any size works and nothing is downloaded.
+- **Deleted repositories** (Settings → Account): opens GitHub's restore page. GitHub keeps deleted repositories for 90 days.
+
+**Changed**
+- The Files tab refreshes by itself after a file is restored.
+- Removed unused imports left over from the old Settings design.
 
 ## RC IX · Pearl
 
