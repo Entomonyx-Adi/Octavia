@@ -1,5 +1,7 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.ui.components.TabSwitch
+import com.adishura.octavia.ui.components.TabIcon
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -61,12 +63,14 @@ fun MainScreen(
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val content: @Composable () -> Unit = {
-        when (tab) {
-            0 -> HomeTab(onRepo, onSettings, onPeople)
-            1 -> ReposTab(onRepo, onNewRepo)
-            2 -> StarsTab(onRepo)
-            3 -> InboxTab(onRepoName)
-            4 -> SearchTab(onRepo, onUser)
+        TabSwitch(tab) { t ->
+            when (t) {
+                0 -> HomeTab(onRepo, onSettings, onPeople)
+                1 -> ReposTab(onRepo, onNewRepo)
+                2 -> StarsTab(onRepo)
+                3 -> InboxTab(onRepoName)
+                4 -> SearchTab(onRepo, onUser)
+            }
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -81,7 +85,7 @@ fun MainScreen(
                         NavigationRailItem(
                             selected = tab == i,
                             onClick = { tab = i },
-                            icon = { Icon(if (tab == i) t.selected() else t.icon(), t.label) },
+                            icon = { TabIcon(tab == i, t.icon(), t.selected(), t.label) },
                             label = { Text(t.label) },
                             modifier = Modifier.padding(vertical = 4.dp),
                         )
@@ -100,7 +104,7 @@ fun MainScreen(
                     NavigationBarItem(
                         selected = tab == i,
                         onClick = { tab = i },
-                        icon = { Icon(if (tab == i) t.selected() else t.icon(), t.label) },
+                        icon = { TabIcon(tab == i, t.icon(), t.selected(), t.label) },
                         label = { Text(t.label) },
                     )
                 }

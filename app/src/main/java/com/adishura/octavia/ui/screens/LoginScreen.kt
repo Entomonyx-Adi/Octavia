@@ -1,5 +1,7 @@
 package com.adishura.octavia.ui.screens
 
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -84,6 +86,21 @@ fun LoginScreen(expired: Boolean = false, onSignedIn: (String) -> Unit) {
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            fun signIn() {
+                if (token.isBlank() || busy) return
+                busy = true
+                scope.launch {
+                    try {
+                        GitHub(token).me()
+                        onSignedIn(token)
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        error = friendly(e)
+                    } finally {
+                        busy = false
+                    }
+                }
+            }
             Spacer(Modifier.size(36.dp))
             OutlinedTextField(
                 value = token,
@@ -93,24 +110,14 @@ fun LoginScreen(expired: Boolean = false, onSignedIn: (String) -> Unit) {
                 isError = error != null,
                 supportingText = { Text(error ?: "Needs scopes: repo, notifications, read:user") },
                 visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                // The keyboard's Done key signs in too.
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { signIn() }),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.size(12.dp))
             Button(
-                onClick = {
-                    busy = true
-                    scope.launch {
-                        try {
-                            GitHub(token).me()
-                            onSignedIn(token)
-                        } catch (e: Exception) {
-                            error = friendly(e)
-                        } finally {
-                            busy = false
-                        }
-                    }
-                },
+                onClick = ::signIn,
                 enabled = token.isNotBlank() && !busy,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) {

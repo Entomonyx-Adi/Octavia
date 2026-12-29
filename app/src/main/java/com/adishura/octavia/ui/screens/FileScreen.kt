@@ -97,21 +97,21 @@ fun FileScreen(
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             when {
-                ext in IMAGES -> ImageFile(owner, name, path, token, ext == "svg")
+                ext in IMAGES -> ImageFile(owner, name, branch, path, token, ext == "svg")
                 size > MAX_TEXT -> EmptyView("This file is too large to preview.\nOpen it on GitHub instead.")
                 ext in MARKDOWN -> MarkdownFile(owner, name, branch, path)
-                else -> TextFile(owner, name, path)
+                else -> TextFile(owner, name, branch, path)
             }
         }
     }
 }
 
 @Composable
-private fun ImageFile(owner: String, name: String, path: String, token: String, svg: Boolean) {
+private fun ImageFile(owner: String, name: String, branch: String, path: String, token: String, svg: Boolean) {
     val context = LocalContext.current
-    val request = remember(path) {
+    val request = remember(path, branch) {
         ImageRequest.Builder(context)
-            .data("https://api.github.com/repos/$owner/$name/contents/${path.split('/').joinToString("/") { android.net.Uri.encode(it) }}")
+            .data("https://api.github.com/repos/$owner/$name/contents/${path.split('/').joinToString("/") { android.net.Uri.encode(it) }}?ref=${android.net.Uri.encode(branch)}")
             .addHeader("Authorization", "Bearer $token")
             .addHeader("Accept", "application/vnd.github.raw+json")
             .apply { if (svg) decoderFactory(SvgDecoder.Factory()) }
@@ -126,7 +126,7 @@ private fun ImageFile(owner: String, name: String, path: String, token: String, 
 private fun MarkdownFile(owner: String, name: String, branch: String, path: String) {
     val gh = LocalGitHub.current
     val html = rememberLoad("markdown", path) {
-        gh.renderMarkdown(gh.rawFile(owner, name, path), "$owner/$name")
+        gh.renderMarkdown(gh.rawFile(owner, name, path, branch), "$owner/$name")
     }
     val dir = path.substringBeforeLast('/', "")
     LoadView(html) {
@@ -142,10 +142,10 @@ private const val MAX_LINE = 2_000
 private const val MAX_COPY = 400_000
 
 @Composable
-private fun TextFile(owner: String, name: String, path: String) {
+private fun TextFile(owner: String, name: String, branch: String, path: String) {
     val gh = LocalGitHub.current
     val context = LocalContext.current
-    val text = rememberLoad("text", path) { gh.rawFile(owner, name, path) }
+    val text = rememberLoad("text", path, branch) { gh.rawFile(owner, name, path, branch) }
     val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current

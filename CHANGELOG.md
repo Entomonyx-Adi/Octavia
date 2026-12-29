@@ -1,6 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
+  <a href="#rc-xii--current">RC XII</a> ·
   <a href="#rc-xi--reef">RC XI</a> ·
   <a href="#rc-x--salvage">RC X</a> ·
   <a href="#rc-ix--pearl">RC IX</a> ·
@@ -18,6 +19,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
+| RC XII | Current | 29 Dec 2026 | Commits, branches, issues and pull requests, swipeable tabs |
 | RC XI | Reef | 29 Dec 2026 | Followers, following, forks, gallery picker, cover photo |
 | RC X | Salvage | 12 Dec 2026 | Restore deleted files and repositories |
 | RC IX | Pearl | 8 Dec 2026 | Minimal Settings: sliders, plain lists, section icons |
@@ -29,6 +31,27 @@
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
+
+## RC XII · Current
+
+*29 December 2026*
+
+**Added**
+- **Commits**: a new tab lists the latest commits on the branch you're on, with who made them and when. Tap one to see its full message and every file it changed (added, changed, deleted, renamed).
+- **Branches**: tap the branch name above Files or Commits to switch branch. README, Files, Commits and uploads all follow the chosen branch.
+- **Issues and pull requests (read-only)**: a new tab shows issues or pull requests, open or closed, with labels and comment counts. Tap one to read the whole conversation; replying opens the website.
+- **Swipe between tabs**: README, Files, Commits, Issues and Releases now slide smoothly from one to the next, and each tab keeps its place.
+
+**Fixed**
+- **A web page could close the app**: if Android stopped the page renderer (for example when memory runs low), the whole app closed. The page is now rebuilt, and if that fails a "Try again" button is shown.
+- **The keyboard's Done key** now signs in.
+- **The cover photo** no longer fills half the screen on wide panels: it stays at most 180 dp tall.
+
+**Changed**
+- **Removed unused code**: model fields that were never shown, an unused decoder and leftover imports.
+- **Smaller APK** (2.1 MB → 1.9 MB): the same R8 optimisation as Glacia, debug logging and developer-only checks removed.
+- **Smooth tab changes and tab icon pop** at the bottom bar, as in Glacia.
+- **Nothing is copied off the phone**: Android 12+ cloud backups and phone-to-phone transfers now skip Octavia's data, so the token can't travel.
 
 ## RC XI · Reef
 

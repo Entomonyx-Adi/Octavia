@@ -28,22 +28,6 @@ object Totp {
         return out.toString()
     }
 
-    fun base32Decode(text: String): ByteArray {
-        val clean = text.uppercase().filter { it in ALPHABET }
-        val out = java.io.ByteArrayOutputStream()
-        var buffer = 0
-        var bits = 0
-        for (c in clean) {
-            buffer = (buffer shl 5) or ALPHABET.indexOf(c)
-            bits += 5
-            if (bits >= 8) {
-                out.write((buffer shr (bits - 8)) and 0xFF)
-                bits -= 8
-            }
-        }
-        return out.toByteArray()
-    }
-
     /** The code for [timeSeconds] (Unix time). */
     fun code(secret: ByteArray, timeSeconds: Long, digits: Int = 6, step: Long = 30): String {
         val counter = ByteBuffer.allocate(8).putLong(timeSeconds / step).array()

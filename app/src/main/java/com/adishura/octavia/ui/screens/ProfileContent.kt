@@ -1,5 +1,6 @@
 package com.adishura.octavia.ui.screens
 
+import androidx.compose.foundation.layout.height
 import com.adishura.octavia.ui.components.OctaviaIcons
 import com.adishura.octavia.ui.components.LocalAppSettings
 import com.adishura.octavia.data.COVER_H
@@ -7,7 +8,6 @@ import com.adishura.octavia.data.COVER_W
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
@@ -59,10 +59,13 @@ fun LazyListScope.profileItems(
 private fun CoverBanner(onClick: () -> Unit) {
     val settings = LocalAppSettings.current
     val stamp = settings.coverStamp
+    // Banner shape on phones, but never taller than 180 dp on wide panels.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val height = minOf(maxWidth * COVER_H / COVER_W, 180.dp)
     Box(
         Modifier
             .fillMaxWidth()
-            .aspectRatio(COVER_W.toFloat() / COVER_H)
+            .height(height)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClickLabel = "Change cover photo", onClick = onClick),
@@ -85,6 +88,7 @@ private fun CoverBanner(onClick: () -> Unit) {
             Text("Add cover photo", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
         }
     }
+}
 }
 
 @Composable

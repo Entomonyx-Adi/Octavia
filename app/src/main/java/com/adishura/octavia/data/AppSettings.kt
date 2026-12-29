@@ -1,5 +1,6 @@
 package com.adishura.octavia.data
 
+import androidx.compose.runtime.mutableLongStateOf
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -67,7 +68,7 @@ class AppSettings(context: Context) {
     /** Home cover photo, saved in Octavia's private storage on this phone. */
     val coverFile = java.io.File(context.filesDir, "cover.jpg")
     /** Changes whenever the cover photo does, so the screen redraws it. */
-    var coverStamp by mutableStateOf(if (coverFile.exists()) coverFile.lastModified() else 0L)
+    var coverStamp by mutableLongStateOf(if (coverFile.exists()) coverFile.lastModified() else 0L)
         private set
 
     fun coverChanged() {

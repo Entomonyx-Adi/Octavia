@@ -13,12 +13,14 @@ android {
         applicationId = "com.adishura.octavia"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
+        versionCode = 14
         // Tests only: -PapiBase=http://10.0.2.2:8080 points the app at a local fake GitHub.
         val apiBase = (project.findProperty("apiBase") as String?) ?: "https://api.github.com"
         buildConfigField("String", "API_BASE", "\"$apiBase\"")
         manifestPlaceholders["cleartext"] = (apiBase.startsWith("http://")).toString()
-        versionName = "RC XI"
+        versionName = "RC XII"
+        // Only English is shown, so drop the other languages bundled by libraries.
+        resourceConfigurations += "en"
     }
 
     // Release signing comes from GitHub Secrets (see README → For Developers).
@@ -42,6 +44,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            isDebuggable = false
+            isCrunchPngs = true
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
@@ -52,6 +56,17 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
+
+    packaging {
+        // Build metadata the app never reads at runtime.
+        resources.excludes += listOf("META-INF/*.version", "META-INF/**/*.kotlin_builtins", "kotlin/**", "DebugProbesKt.bin", "META-INF/com.android.tools/**")
+    }
+
+    // The dependency list is for Google Play; Octavia is installed directly, so leave it out.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
 
     lint {
         abortOnError = true

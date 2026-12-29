@@ -1,5 +1,6 @@
 package com.adishura.octavia.ui.screens
 
+import androidx.compose.runtime.mutableIntStateOf
 import com.adishura.octavia.data.MAX_TOPICS_TEXT
 import com.adishura.octavia.data.MAX_WEBSITE
 import com.adishura.octavia.data.MAX_DESCRIPTION
@@ -210,7 +211,7 @@ fun RepoSettingsScreen(
     val gh = LocalGitHub.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    var reload by rememberSaveable { mutableStateOf(0) }
+    var reload by rememberSaveable { mutableIntStateOf(0) }
     val repo = rememberLoad("settingsRepo", owner, name, reload) { gh.repo(owner, name) }
 
     var filled by rememberSaveable { mutableStateOf(false) }

@@ -171,9 +171,9 @@ class GitHub(
 
     suspend fun repo(owner: String, name: String): Repo = get("/repos/${enc(owner)}/${enc(name)}")
 
-    suspend fun contents(owner: String, name: String, path: String): List<ContentItem> {
+    suspend fun contents(owner: String, name: String, path: String, ref: String? = null): List<ContentItem> {
         val (code, body) = call(
-            "/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}",
+            "/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}" + (ref?.let { "?ref=${enc(it)}" } ?: ""),
             allow404 = path.isBlank(),
         )
         // A brand-new repository with no commits answers 404 for its root: show it as empty.
@@ -183,18 +183,18 @@ class GitHub(
     }
 
     /** README rendered to HTML by GitHub; null when the repo has none. */
-    suspend fun readmeHtml(owner: String, name: String): String? {
+    suspend fun readmeHtml(owner: String, name: String, ref: String? = null): String? {
         val (code, body) = call(
-            "/repos/${enc(owner)}/${enc(name)}/readme",
+            "/repos/${enc(owner)}/${enc(name)}/readme" + (ref?.let { "?ref=${enc(it)}" } ?: ""),
             accept = "application/vnd.github.html+json",
             allow404 = true,
         )
         return if (code == 404) null else body
     }
 
-    suspend fun rawFile(owner: String, name: String, path: String): String =
+    suspend fun rawFile(owner: String, name: String, path: String, ref: String? = null): String =
         call(
-            "/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}",
+            "/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}" + (ref?.let { "?ref=${enc(it)}" } ?: ""),
             accept = "application/vnd.github.raw+json",
         ).second
 
@@ -397,6 +397,47 @@ class GitHub(
     suspend fun renameAsset(owner: String, name: String, assetId: Long, newName: String) {
         val body = buildJsonObject { put("name", newName) }.toString().toRequestBody(jsonType)
         call("/repos/${enc(owner)}/${enc(name)}/releases/assets/$assetId", method = "PATCH", body = body)
+    }
+
+    // ---- Branches and commits ----
+    suspend fun branches(owner: String, name: String, page: Int): List<Branch> =
+        get("/repos/${enc(owner)}/${enc(name)}/branches?per_page=$PER_PAGE&page=$page")
+
+    /** Newest first. */
+    suspend fun commits(owner: String, name: String, ref: String, page: Int): List<Commit> =
+        get("/repos/${enc(owner)}/${enc(name)}/commits?sha=${enc(ref)}&per_page=$PER_PAGE&page=$page")
+
+    /** One commit with the files it changed. */
+    suspend fun commit(owner: String, name: String, sha: String): Commit =
+        get("/repos/${enc(owner)}/${enc(name)}/commits/${enc(sha)}")
+
+    // ---- Issues and pull requests (read-only) ----
+    /**
+     * GitHub's issue list mixes in pull requests, which would leave pages half empty, so
+     * issues come from search (issues only, newest activity first) and pull requests from
+     * their own list.
+     */
+    suspend fun issues(owner: String, name: String, pulls: Boolean, open: Boolean, page: Int): List<Issue> {
+        val state = if (open) "open" else "closed"
+        return if (pulls) {
+            get<List<Issue>>("/repos/${enc(owner)}/${enc(name)}/pulls?state=$state&sort=updated&direction=desc&per_page=$PER_PAGE&page=$page")
+                .map { it.copy(pullRequest = PullInfo(mergedAt = it.mergedAt)) }
+        } else {
+            val q = enc("repo:$owner/$name is:issue is:$state")
+            get<IssueSearch>("/search/issues?q=$q&sort=updated&order=desc&per_page=$PER_PAGE&page=$page").items
+        }
+    }
+
+    suspend fun issue(owner: String, name: String, number: Int): Issue =
+        get("/repos/${enc(owner)}/${enc(name)}/issues/$number")
+
+    suspend fun issueComments(owner: String, name: String, number: Int): List<IssueComment> =
+        get("/repos/${enc(owner)}/${enc(name)}/issues/$number/comments?per_page=100")
+
+    /** The whole conversation as one page: the opening post, then each comment. */
+    suspend fun conversationHtml(owner: String, name: String, issue: Issue): String {
+        val comments = if (issue.comments > 0) issueComments(owner, name, issue.number) else emptyList()
+        return renderMarkdown(conversationMarkdown(issue, comments), "$owner/$name")
     }
 
     // ---- People ----

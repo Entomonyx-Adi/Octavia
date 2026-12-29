@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Leonidas-Adi/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20XI-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC XI"></a>
+  <a href="https://github.com/Leonidas-Adi/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20XII-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC XII"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-AAB6FF?style=flat-square&labelColor=1B1B1F&logo=android&logoColor=white" alt="Android 8.0 or newer">
   <img src="https://img.shields.io/badge/Material-You-C59BFF?style=flat-square&labelColor=1B1B1F&logo=materialdesign&logoColor=white" alt="Material You">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-A0A0A8?style=flat-square&labelColor=1B1B1F" alt="Apache 2.0 licence"></a>
@@ -130,6 +130,9 @@ Tested target: Android 13 interactive panels (for example Z-7500). Works anywher
 | Delete | **Settings → Danger zone**: type the full name to confirm. Needs a token with `delete_repo`; archive is offered first. |
 | Restore a deleted file | Repository **⋮ → Deleted files**: files deleted in the last 50 commits. Tap one to put it back as a new commit. |
 | Forks | Repository **⋮ → Forks** lists everyone who forked it, newest first. |
+| Commits | Repository **Commits** tab: newest first. Tap one for its message and changed files. |
+| Branches | Tap the branch name above **Files** or **Commits** to switch. README, files, commits and uploads follow it. |
+| Issues and pull requests | Repository **Issues** tab: switch between Issues and Pull requests, Open and Closed. Tap one to read it; reply on the website. |
 | Followers and following | Tap the **followers** or **following** count on any profile. On other people's profiles, **Follow** or **Following** toggles it. |
 | Cover photo | Tap the banner on **Home** and pick a photo. Any size: cropped to 8 : 3 at 1600 × 600. Kept on this phone only. |
 | Restore a deleted repository | **Settings → Account → Deleted repositories** opens GitHub's restore page. GitHub keeps them for 90 days. |
@@ -266,6 +269,7 @@ Keep a private backup of the keystore and its password: without them, existing i
 
 | Release | Title | Date |
 |:--|:--|:--|
+| RC XII | Current | 29 Dec 2026 |
 | RC XI | Reef | 29 Dec 2026 |
 | RC X | Salvage | 12 Dec 2026 |
 | RC IX | Pearl | 8 Dec 2026 |

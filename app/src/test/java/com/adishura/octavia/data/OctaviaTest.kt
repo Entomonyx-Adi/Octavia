@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.UnknownHostException
@@ -182,9 +183,8 @@ class OctaviaTest {
 
     @Test fun base32() {
         assertEquals("MZXW6YTBOI", Totp.base32Encode("foobar".toByteArray()))
-        assertEquals("foobar", String(Totp.base32Decode("mzxw 6ytb oi")))
-        val r = ByteArray(20) { it.toByte() }
-        assertTrue(r.contentEquals(Totp.base32Decode(Totp.base32Encode(r))))
+        assertEquals("", Totp.base32Encode(ByteArray(0)))
+        assertEquals(32, Totp.base32Encode(ByteArray(20) { it.toByte() }).length) // 160-bit secret
     }
 
     @Test fun otpauthUri() {
@@ -237,5 +237,49 @@ class OctaviaTest {
     @Test fun textLimitsStayInGitHubsRange() {
         assertEquals(100, MAX_REPO_NAME)
         assertTrue(MAX_NOTES <= 125_000)
+    }
+
+    // ---- Commits, issues and pull requests (shapes from GitHub's REST reference) ----
+    @Test fun parsesGitHubCommit() {
+        val c = json.decodeFromString<Commit>(
+            """{"sha":"6dcb09b5b57875f334f61aebed695e2e4193db5e","html_url":"https://github.com/o/r/commit/6dcb09b",
+                "commit":{"message":"Fix all the bugs\n\nDetails","author":{"name":"Monalisa","email":"m@x","date":"2011-04-14T16:00:49Z"}},
+                "author":{"login":"octocat","avatar_url":"https://github.com/images/error/octocat_happy.gif"},
+                "stats":{"additions":104,"deletions":4,"total":108},
+                "files":[{"filename":"file1.txt","status":"added","additions":103,"deletions":21,"changes":124},
+                         {"filename":"old.txt","status":"renamed","additions":1,"deletions":0,"previous_filename":"older.txt"}]}""",
+        )
+        assertEquals("6dcb09b", c.short); assertEquals("Fix all the bugs", c.title); assertEquals("octocat", c.who)
+        assertEquals(103, c.files[0].additions); assertEquals("renamed", c.files[1].status); assertEquals(104, c.stats!!.additions)
+    }
+
+    @Test fun parsesSearchIssuesAndPulls() {
+        val found = json.decodeFromString<IssueSearch>(
+            """{"total_count":1,"incomplete_results":false,"items":[{"number":1347,"title":"Found a bug","state":"open","comments":3,
+                "user":{"login":"octocat","avatar_url":"u"},"labels":[{"name":"bug","color":"f29513"}],
+                "created_at":"2011-04-22T13:33:48Z","updated_at":"2011-04-22T13:33:48Z","body":"I'm having a problem"}]}""",
+        )
+        val i = found.items.single()
+        assertFalse(i.isPull); assertEquals(3, i.comments); assertEquals("bug", i.labels.single().name)
+        // The pull request list puts merged_at at the top level and has no comment count.
+        val pull = json.decodeFromString<List<Issue>>(
+            """[{"number":42,"title":"Amazing new feature","state":"closed","user":{"login":"octocat","avatar_url":"u"},
+                "labels":[],"created_at":"2011-01-26T19:01:12Z","updated_at":"2011-01-26T19:01:12Z","merged_at":"2011-01-26T19:01:12Z","draft":false}]""",
+        ).single().let { it.copy(pullRequest = PullInfo(mergedAt = it.mergedAt)) }
+        assertTrue(pull.isPull); assertTrue(pull.merged)
+    }
+
+    @Test fun conversationIsOneDocument() {
+        val i = Issue(number = 3, title = "T", user = Owner("kalli"), body = "Steps", createdAt = "2026-12-01T09:00:00Z")
+        val md = conversationMarkdown(i, listOf(IssueComment(Owner("mira"), "Fixed", "2026-12-02T09:00:00Z")))
+        assertTrue(md.startsWith("**@kalli** opened this on 2026-12-01"))
+        assertTrue(md.contains("---\n\n**@mira** commented on 2026-12-02\n\nFixed"))
+        assertEquals(0xFFF29513 to 0xFF1B1B1B, labelColour("f29513"))
+    }
+
+    @Test fun readsDatesWithZoneOrOffset() {
+        assertEquals(parseTime("2026-12-28T09:00:00Z"), parseTime("2026-12-28T10:00:00+01:00"))
+        assertNotNull(parseTime("2024-12-03T05:10:22+01:00"))
+        assertNull(parseTime("")); assertNull(parseTime("yesterday"))
     }
 }

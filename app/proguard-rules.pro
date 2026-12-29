@@ -13,3 +13,26 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
+
+# ---- Optimisation ----
+# Let R8 inline and merge across classes, and pack renamed classes together.
+-allowaccessmodification
+-repackageclasses
+# Several optimisation passes: more dead code found, smaller and faster.
+-optimizationpasses 5
+
+# Debug and verbose logs are removed from release builds entirely.
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}
+
+# Kotlin null checks on parameters are only useful while developing.
+-assumenosideeffects class kotlin.jvm.internal.Intrinsics {
+    public static void checkParameterIsNotNull(...);
+    public static void checkNotNullParameter(...);
+    public static void checkExpressionValueIsNotNull(...);
+    public static void checkNotNullExpressionValue(...);
+    public static void checkReturnedValueIsNotNull(...);
+    public static void checkFieldIsNotNull(...);
+}

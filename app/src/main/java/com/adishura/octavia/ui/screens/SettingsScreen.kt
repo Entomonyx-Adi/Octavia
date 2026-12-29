@@ -1,5 +1,6 @@
 package com.adishura.octavia.ui.screens
 
+import androidx.compose.runtime.mutableIntStateOf
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -398,7 +399,7 @@ private fun LinkAuthenticatorDialog(onDone: () -> Unit, onCancel: () -> Unit) {
     val qr = remember { qrBitmap(Totp.uri(key, "GitHub on Android"), 640) }
     var entry by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
-    var step by remember { mutableStateOf(0) }
+    var step by remember { mutableIntStateOf(0) }
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(if (step == 0) "Link your authenticator" else "Enter a code to finish") },

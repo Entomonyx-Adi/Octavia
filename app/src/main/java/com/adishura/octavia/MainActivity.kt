@@ -1,5 +1,7 @@
 package com.adishura.octavia
 
+import com.adishura.octavia.ui.screens.IssueScreen
+import com.adishura.octavia.ui.screens.CommitScreen
 import com.adishura.octavia.ui.screens.ForksScreen
 import com.adishura.octavia.ui.screens.PeopleScreen
 import android.content.Intent
@@ -360,9 +362,11 @@ private fun OctaviaNav(
                 onForks = { nav.navigate("forks/${e(owner)}/${e(name)}") },
                 onBack = ::back,
                 onUser = ::user,
-                onFile = { r, item ->
-                    nav.navigate("file/${e(r.owner.login)}/${e(r.name)}/${e(r.defaultBranch)}?path=${e(item.path)}&size=${item.size}")
+                onFile = { r, item, branch ->
+                    nav.navigate("file/${e(r.owner.login)}/${e(r.name)}/${e(branch)}?path=${e(item.path)}&size=${item.size}")
                 },
+                onCommit = { sha -> nav.navigate("commit/${e(owner)}/${e(name)}/${e(sha)}") },
+                onIssue = { n -> nav.navigate("issue/${e(owner)}/${e(name)}/$n") },
             )
         }
         composable(
@@ -421,6 +425,18 @@ private fun OctaviaNav(
                 following = b.arguments?.getString("kind") == "following",
                 onBack = ::back,
                 onUser = ::user,
+            )
+        }
+        composable("commit/{owner}/{name}/{sha}") { b ->
+            CommitScreen(
+                b.arguments?.getString("owner").orEmpty(), b.arguments?.getString("name").orEmpty(),
+                b.arguments?.getString("sha").orEmpty(), onBack = ::back,
+            )
+        }
+        composable("issue/{owner}/{name}/{number}") { b ->
+            IssueScreen(
+                b.arguments?.getString("owner").orEmpty(), b.arguments?.getString("name").orEmpty(),
+                b.arguments?.getString("number")?.toIntOrNull() ?: 0, onBack = ::back,
             )
         }
         composable("forks/{owner}/{name}") { b ->
