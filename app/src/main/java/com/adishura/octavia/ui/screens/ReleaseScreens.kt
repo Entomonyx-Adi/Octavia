@@ -1,5 +1,11 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.data.MAX_IMPORTED_TITLE
+import com.adishura.octavia.data.MAX_TITLE
+import com.adishura.octavia.data.MAX_REF
+import com.adishura.octavia.data.MAX_NOTES
+import com.adishura.octavia.ui.components.PickSourceMenu
+import com.adishura.octavia.ui.components.rememberPickSource
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -165,7 +171,8 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
     val uploaded by uploads.uploadedCount.collectAsState()
     LaunchedEffect(uploaded) { if (uploaded > 0) reload++ }
     val r = (release as? Load.Done)?.value
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    var pickMenu by remember { mutableStateOf(false) }
+    val picker = rememberPickSource { uris ->
         if (uris.isNotEmpty() && r != null) {
             uploads.prepare(
                 gh, context.contentResolver,
@@ -252,12 +259,14 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
                 }
             }
             if (tab == 1 && canWrite && r != null && uploadState.phase == Phase.Hidden) {
-                ExtendedFloatingActionButton(
-                    onClick = { picker.launch(arrayOf("*/*")) },
-                    icon = { Icon(painterResource(R.drawable.ic_upload), null) },
-                    text = { Text("Attach files") },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                )
+                Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+                    ExtendedFloatingActionButton(
+                        onClick = { pickMenu = true },
+                        icon = { Icon(painterResource(R.drawable.ic_upload), null) },
+                        text = { Text("Attach files") },
+                    )
+                    PickSourceMenu(pickMenu, { pickMenu = false }, picker)
+                }
             }
         }
     }
@@ -273,7 +282,7 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
             confirmButton = {
                 TextButton(onClick = {
                     confirm = null
-                    act({ gh.updateRelease(owner, name, id, rel.tag, rel.target, rel.title, rel.body.orEmpty(), draft = false, prerelease = rel.prerelease) }) { reload++ }
+                    act({ gh.updateRelease(owner, name, id, rel.tag, rel.target, rel.name.orEmpty(), rel.body.orEmpty(), draft = false, prerelease = rel.prerelease) }) { reload++ }
                 }) { Text("Publish") }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
@@ -397,9 +406,9 @@ fun ReleaseEditScreen(
             }
             if (text == null) error = "Couldn't read that file"
             else {
-                notes = text.take(125_000)
+                notes = text.take(MAX_NOTES)
                 if (title.isBlank()) Regex("^#\\s+(.+)$", RegexOption.MULTILINE).find(text)?.groupValues?.get(1)
-                    ?.replace(Regex("<[^>]+>"), "")?.trim()?.take(120)?.let { title = it }
+                    ?.replace(Regex("<[^>]+>"), "")?.trim()?.take(MAX_IMPORTED_TITLE)?.let { title = it }
             }
         }
     }
@@ -446,24 +455,24 @@ fun ReleaseEditScreen(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
-                    value = tag, onValueChange = { tag = it.take(100); tagTouched = true },
+                    value = tag, onValueChange = { tag = it.take(MAX_REF); tagTouched = true },
                     label = { Text("Tag") }, placeholder = { Text("RC-VI") }, singleLine = true,
                     isError = tagTouched && tagError != null,
                     supportingText = { if (tagTouched && tagError != null) Text(tagError) },
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
-                    value = target, onValueChange = { target = it.take(100) },
+                    value = target, onValueChange = { target = it.take(MAX_REF) },
                     label = { Text("Branch") }, singleLine = true, modifier = Modifier.weight(1f),
                 )
             }
             OutlinedTextField(
-                value = title, onValueChange = { title = it.take(200) },
+                value = title, onValueChange = { title = it.take(MAX_TITLE) },
                 label = { Text("Title") }, placeholder = { Text("Octavia RC VI · Name") }, singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
-                value = notes, onValueChange = { notes = it.take(125_000) },
+                value = notes, onValueChange = { notes = it.take(MAX_NOTES) },
                 label = { Text("Release notes (Markdown)") }, minLines = 8, maxLines = 16,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 modifier = Modifier.fillMaxWidth(),

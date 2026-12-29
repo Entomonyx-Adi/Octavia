@@ -1,6 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
+  <a href="#rc-xi--reef">RC XI</a> ·
   <a href="#rc-x--salvage">RC X</a> ·
   <a href="#rc-ix--pearl">RC IX</a> ·
   <a href="#rc-viii--lighthouse">RC VIII</a> ·
@@ -17,6 +18,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
+| RC XI | Reef | 29 Dec 2026 | Followers, following, forks, gallery picker, cover photo |
 | RC X | Salvage | 12 Dec 2026 | Restore deleted files and repositories |
 | RC IX | Pearl | 8 Dec 2026 | Minimal Settings: sliders, plain lists, section icons |
 | RC VIII | Lighthouse | 8 Dec 2026 | Classroom panels, authenticator lock, 76% smaller APK |
@@ -27,6 +29,26 @@
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
+
+## RC XI · Reef
+
+*29 December 2026*
+
+**Added**
+- **Followers and following**: tap either count on a profile, yours or anyone's, to see the list. Tap a person to open their profile.
+- **Follow button** on other people's profiles: Follow, or Following to unfollow.
+- **Forks**: repository ⋮ → Forks lists every fork, newest first.
+- **Gallery or files**: Upload and Attach files now ask "Photos and videos" (Android's photo picker, no storage permission needed) or "Files".
+- **Cover photo** behind your profile on Home. Any size works: it is cropped to a wide 8 : 3 banner at 1600 × 600. GitHub has no cover photos, so it stays on this phone only and is removed when you sign out.
+
+**Fixed**
+- **Replacing a release file could lose it**: if the new upload failed after the old file was deleted, the file was gone. The new file now uploads under a temporary name first, and the old one is removed only once it's safely on GitHub.
+- **A new, empty repository showed "Not found"**. It now opens as empty.
+- **Publishing a draft from the release page** no longer fills a blank title with the tag name.
+- **A revoked token now also clears saved pages**, the same as signing out.
+
+**Changed**
+- Text limits for names, notes, search and descriptions are kept in one place, so every screen uses the same values.
 
 ## RC X · Salvage
 

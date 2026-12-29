@@ -1,5 +1,6 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.data.MAX_QUERY
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -101,7 +102,7 @@ private fun TabScaffold(
 }
 
 @Composable
-fun HomeTab(onRepo: (Repo) -> Unit, onSettings: () -> Unit) {
+fun HomeTab(onRepo: (Repo) -> Unit, onSettings: () -> Unit, onPeople: (String, Boolean) -> Unit = { _, _ -> }) {
     val gh = LocalGitHub.current
     var reload by rememberSaveable { mutableIntStateOf(0) }
     val me = rememberLoad("me", reload) { gh.me() }
@@ -111,6 +112,7 @@ fun HomeTab(onRepo: (Repo) -> Unit, onSettings: () -> Unit) {
     }
     val repoVersion by RepoEvents.version.collectAsState()
     val repos = rememberLoad("recent", reload, repoVersion) { gh.myRepos(1).take(8) }
+    var editCover by rememberSaveable { mutableStateOf(false) }
 
     TabScaffold(
         title = "Octavia",
@@ -122,8 +124,9 @@ fun HomeTab(onRepo: (Repo) -> Unit, onSettings: () -> Unit) {
         },
     ) {
         LoadView(me, onRetry = { reload++ }) { user ->
+            if (editCover) CoverDialog(onDismiss = { editCover = false })
             LazyColumn(Modifier.fillMaxSize()) {
-                profileItems(user, chart, "Recently updated")
+                profileItems(user, chart, "Recently updated", onCover = { editCover = true }, onPeople = { onPeople(user.login, it) })
                 when (repos) {
                     Load.Loading -> item { Text("Loading repositories…", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     is Load.Failed -> item { Text(repos.message, Modifier.padding(20.dp)) }
@@ -252,7 +255,7 @@ fun SearchTab(onRepo: (Repo) -> Unit, onUser: (String) -> Unit) {
         Column(Modifier.fillMaxSize()) {
             OutlinedTextField(
                 value = text,
-                onValueChange = { text = it.take(256) },
+                onValueChange = { text = it.take(MAX_QUERY) },
                 placeholder = { Text(if (mode == 0) "Search repositories" else "Search people") },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = {

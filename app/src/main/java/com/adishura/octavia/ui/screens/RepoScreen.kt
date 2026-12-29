@@ -1,13 +1,13 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.ui.components.PickSourceMenu
+import com.adishura.octavia.ui.components.rememberPickSource
 import androidx.activity.compose.BackHandler
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
 import android.view.DragAndDropPermissions
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
@@ -111,6 +111,7 @@ fun RepoScreen(
     onNewRelease: () -> Unit = {},
     onSettings: () -> Unit = {},
     onDeletedFiles: () -> Unit = {},
+    onForks: () -> Unit = {},
 ) {
     val gh = LocalGitHub.current
     val context = LocalContext.current
@@ -145,9 +146,8 @@ fun RepoScreen(
         val r = loaded ?: return run { perms?.release() }
         uploads.prepare(gh, resolver, r.owner.login, r.name, r.defaultBranch, path, uris, perms)
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) upload(uris)
-    }
+    var pickMenu by remember { mutableStateOf(false) }
+    val picker = rememberPickSource { uris -> upload(uris) }
     LaunchedEffect(uploadState.phase, shared) {
         // Shared files are done once their upload sheet closes.
         if (shared.isNotEmpty() && uploadState.phase == Phase.Hidden && uploaded > 0) onSharedDone()
@@ -200,6 +200,13 @@ fun RepoScreen(
                             leadingIcon = { Icon(painterResource(R.drawable.ic_open_in_new), null) },
                             onClick = { menu = false; openUrl(context, "https://github.com/$owner/$name") },
                         )
+                        (repo as? Load.Done)?.value?.let { r ->
+                            DropdownMenuItem(
+                                text = { Text(if (r.forks > 0) "Forks (${r.forks})" else "Forks") },
+                                leadingIcon = { Icon(com.adishura.octavia.ui.components.OctaviaIcons.Fork, null) },
+                                onClick = { menu = false; onForks() },
+                            )
+                        }
                         if (canUpload) DropdownMenuItem(
                             text = { Text("Deleted files") },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_restore), null) },
@@ -261,12 +268,14 @@ fun RepoScreen(
                 )
             }
             if (tab == 1 && canUpload && uploadState.phase == Phase.Hidden) {
-                ExtendedFloatingActionButton(
-                    onClick = { if (shared.isNotEmpty()) upload(shared) else picker.launch(arrayOf("*/*")) },
-                    icon = { Icon(painterResource(R.drawable.ic_upload), null) },
-                    text = { Text(if (shared.isNotEmpty()) "Upload here" else "Upload") },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                )
+                Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+                    ExtendedFloatingActionButton(
+                        onClick = { if (shared.isNotEmpty()) upload(shared) else pickMenu = true },
+                        icon = { Icon(painterResource(R.drawable.ic_upload), null) },
+                        text = { Text(if (shared.isNotEmpty()) "Upload here" else "Upload") },
+                    )
+                    PickSourceMenu(pickMenu, { pickMenu = false }, picker)
+                }
             }
             if (dragOver) DropOverlay(path)
         }

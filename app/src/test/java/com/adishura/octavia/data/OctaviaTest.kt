@@ -226,4 +226,16 @@ class OctaviaTest {
         assertEquals(null, restoreMode("submodule"))
         assertEquals(null, restoreMode("dir"))
     }
+
+    @Test fun coverCropsToBanner() {
+        assertEquals(listOf(0, 1050, 4000, 1500), centreCover(4000, 3600).toList())
+        assertEquals(listOf(200, 0, 1600, 600), centreCover(2000, 600).toList())
+        assertEquals(4, sampleSizeFor(4000, 3000, 600))
+        assertEquals(1, sampleSizeFor(800, 600, 600))
+    }
+
+    @Test fun textLimitsStayInGitHubsRange() {
+        assertEquals(100, MAX_REPO_NAME)
+        assertTrue(MAX_NOTES <= 125_000)
+    }
 }

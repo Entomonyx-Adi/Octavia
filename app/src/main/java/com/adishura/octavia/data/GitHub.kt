@@ -172,8 +172,13 @@ class GitHub(
     suspend fun repo(owner: String, name: String): Repo = get("/repos/${enc(owner)}/${enc(name)}")
 
     suspend fun contents(owner: String, name: String, path: String): List<ContentItem> {
-        val items: List<ContentItem> =
-            get("/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}")
+        val (code, body) = call(
+            "/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}",
+            allow404 = path.isBlank(),
+        )
+        // A brand-new repository with no commits answers 404 for its root: show it as empty.
+        if (code == 404) return emptyList()
+        val items: List<ContentItem> = withContext(Dispatchers.Default) { json.decodeFromString(body) }
         return items.sortedWith(compareBy({ it.type != "dir" }, { it.name.lowercase() }))
     }
 
@@ -380,13 +385,36 @@ class GitHub(
         call("/repos/${enc(owner)}/${enc(name)}/releases/$id", method = "DELETE")
     }
 
-    suspend fun deleteAsset(owner: String, name: String, assetId: Long) {
-        call("/repos/${enc(owner)}/${enc(name)}/releases/assets/$assetId", method = "DELETE")
+    suspend fun deleteAsset(owner: String, name: String, assetId: Long, ignoreMissing: Boolean = false) {
+        call("/repos/${enc(owner)}/${enc(name)}/releases/assets/$assetId", method = "DELETE", allow404 = ignoreMissing)
     }
 
-    suspend fun uploadAsset(uploadUrlTemplate: String, fileName: String, body: RequestBody) {
-        call(assetUploadUrl(uploadUrlTemplate, fileName), method = "POST", body = body, slow = true)
+    suspend fun uploadAsset(uploadUrlTemplate: String, fileName: String, body: RequestBody): Asset =
+        json.decodeFromString(
+            call(assetUploadUrl(uploadUrlTemplate, fileName), method = "POST", body = body, slow = true).second,
+        )
+
+    suspend fun renameAsset(owner: String, name: String, assetId: Long, newName: String) {
+        val body = buildJsonObject { put("name", newName) }.toString().toRequestBody(jsonType)
+        call("/repos/${enc(owner)}/${enc(name)}/releases/assets/$assetId", method = "PATCH", body = body)
     }
+
+    // ---- People ----
+    suspend fun followers(login: String, page: Int): List<Owner> =
+        get("/users/${enc(login)}/followers?per_page=$PER_PAGE&page=$page")
+
+    suspend fun following(login: String, page: Int): List<Owner> =
+        get("/users/${enc(login)}/following?per_page=$PER_PAGE&page=$page")
+
+    suspend fun isFollowing(login: String): Boolean =
+        call("/user/following/${enc(login)}", allow404 = true).first == 204
+
+    suspend fun setFollowing(login: String, follow: Boolean) {
+        call("/user/following/${enc(login)}", method = if (follow) "PUT" else "DELETE")
+    }
+
+    suspend fun forks(owner: String, name: String, page: Int): List<Repo> =
+        get("/repos/${enc(owner)}/${enc(name)}/forks?sort=newest&per_page=$PER_PAGE&page=$page")
 
     // ---- Stars ----
     suspend fun isStarred(owner: String, name: String): Boolean =

@@ -57,11 +57,12 @@ fun MainScreen(
     onSignOut: () -> Unit,
     onNewRepo: () -> Unit = {},
     onSettings: () -> Unit = {},
+    onPeople: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val content: @Composable () -> Unit = {
         when (tab) {
-            0 -> HomeTab(onRepo, onSettings)
+            0 -> HomeTab(onRepo, onSettings, onPeople)
             1 -> ReposTab(onRepo, onNewRepo)
             2 -> StarsTab(onRepo)
             3 -> InboxTab(onRepoName)

@@ -64,6 +64,20 @@ class AppSettings(context: Context) {
         private set
     val lockEnabled: Boolean get() = lockMode != LockMode.OFF
 
+    /** Home cover photo, saved in Octavia's private storage on this phone. */
+    val coverFile = java.io.File(context.filesDir, "cover.jpg")
+    /** Changes whenever the cover photo does, so the screen redraws it. */
+    var coverStamp by mutableStateOf(if (coverFile.exists()) coverFile.lastModified() else 0L)
+        private set
+
+    fun coverChanged() {
+        coverStamp = if (coverFile.exists()) coverFile.lastModified() else 0L
+    }
+
+    fun removeCover() {
+        coverFile.delete(); coverChanged()
+    }
+
     private var failures = 0
     private var waitUntil = 0L
 

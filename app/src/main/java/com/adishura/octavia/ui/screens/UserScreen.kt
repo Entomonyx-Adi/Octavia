@@ -1,5 +1,6 @@
 package com.adishura.octavia.ui.screens
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,7 +36,7 @@ import com.adishura.octavia.ui.components.RepoCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UserScreen(login: String, onBack: () -> Unit, onRepo: (Repo) -> Unit) {
+fun UserScreen(login: String, onBack: () -> Unit, onRepo: (Repo) -> Unit, onPeople: (String, Boolean) -> Unit = { _, _ -> }) {
     val gh = LocalGitHub.current
     val context = LocalContext.current
     var reload by rememberSaveable { mutableIntStateOf(0) }
@@ -61,9 +62,37 @@ fun UserScreen(login: String, onBack: () -> Unit, onRepo: (Repo) -> Unit) {
     ) { pad ->
         LoadView(user, { reload++ }) { u ->
             LazyColumn(Modifier.fillMaxSize().padding(pad).readable(), state = list) {
-                profileItems(u, chart, "Repositories")
+                profileItems(u, chart, "Repositories", onPeople = { onPeople(login, it) }, action = { FollowButton(login) })
                 pagedItems(state, pager, { it.id }, "No public repositories") { RepoCard(it) { onRepo(it) } }
             }
         }
+    }
+}
+
+/** Follow or unfollow someone. Hidden on your own page. */
+@Composable
+private fun FollowButton(login: String) {
+    val gh = LocalGitHub.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val me = rememberLoad("me") { gh.me() }
+    if ((me as? com.adishura.octavia.ui.components.Load.Done)?.value?.login.equals(login, ignoreCase = true)) return
+    var reload by rememberSaveable { mutableIntStateOf(0) }
+    val state = rememberLoad("isFollowing", login, reload) { gh.isFollowing(login) }
+    var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var error by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val on = (state as? com.adishura.octavia.ui.components.Load.Done)?.value ?: return
+    androidx.compose.foundation.layout.Column {
+        val click = {
+            busy = true; error = null
+            scope.launch {
+                try { gh.setFollowing(login, !on); reload++ }
+                catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; error = com.adishura.octavia.data.friendly(e) }
+                finally { busy = false }
+            }
+            Unit
+        }
+        if (on) androidx.compose.material3.OutlinedButton(onClick = click, enabled = !busy) { Text("Following") }
+        else androidx.compose.material3.Button(onClick = click, enabled = !busy) { Text("Follow") }
+        error?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error, style = androidx.compose.material3.MaterialTheme.typography.bodySmall) }
     }
 }

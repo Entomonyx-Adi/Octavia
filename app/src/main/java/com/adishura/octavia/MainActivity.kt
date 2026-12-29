@@ -1,5 +1,7 @@
 package com.adishura.octavia
 
+import com.adishura.octavia.ui.screens.ForksScreen
+import com.adishura.octavia.ui.screens.PeopleScreen
 import android.content.Intent
 import android.widget.Toast
 import androidx.core.content.IntentCompat
@@ -154,7 +156,7 @@ class MainActivity : ComponentActivity() {
                 Surface {
                     var token by remember { mutableStateOf(store.token) }
                     signOut = {
-                        store.token = null; token = null; settings.clearLock(); locked.value = false
+                        store.token = null; token = null; settings.clearLock(); settings.removeCover(); locked.value = false
                         Http.clearCache()
                     }
                     var expired by remember { mutableStateOf(false) }
@@ -169,6 +171,8 @@ class MainActivity : ComponentActivity() {
                                 // Called from a network thread: switch to the main thread.
                                 main.post {
                                     if (token == current) {
+                                        // Revoked token: forget saved pages too, like signing out.
+                                        Http.clearCache()
                                         store.token = null; token = null; expired = true
                                     }
                                 }
@@ -282,6 +286,8 @@ private fun OctaviaNav(
     val e: (String) -> String = { Uri.encode(it) }
     fun repo(owner: String, name: String) = nav.navigate("repo/${e(owner)}/${e(name)}")
     fun user(login: String) = nav.navigate("user/${e(login)}")
+    fun people(login: String, following: Boolean) =
+        nav.navigate("people/${e(login)}/${if (following) "following" else "followers"}")
     // Ignore a second back tap while the first pop is animating (avoids an empty back stack).
     fun back() { if (nav.previousBackStackEntry != null) nav.popBackStack() }
 
@@ -301,6 +307,7 @@ private fun OctaviaNav(
                 onSignOut = onSignOut,
                 onNewRepo = { nav.navigate("newRepo") },
                 onSettings = { nav.navigate("settings") },
+                onPeople = ::people,
             )
         }
         composable("settings") {
@@ -350,6 +357,7 @@ private fun OctaviaNav(
                 onNewRelease = { nav.navigate("releaseEdit/${e(owner)}/${e(name)}") },
                 onSettings = { nav.navigate("repoSettings/${e(owner)}/${e(name)}") },
                 onDeletedFiles = { nav.navigate("deleted/${e(owner)}/${e(name)}") },
+                onForks = { nav.navigate("forks/${e(owner)}/${e(name)}") },
                 onBack = ::back,
                 onUser = ::user,
                 onFile = { r, item ->
@@ -407,10 +415,25 @@ private fun OctaviaNav(
                 },
             )
         }
+        composable("people/{login}/{kind}") { b ->
+            PeopleScreen(
+                login = b.arguments?.getString("login").orEmpty(),
+                following = b.arguments?.getString("kind") == "following",
+                onBack = ::back,
+                onUser = ::user,
+            )
+        }
+        composable("forks/{owner}/{name}") { b ->
+            ForksScreen(
+                b.arguments?.getString("owner").orEmpty(), b.arguments?.getString("name").orEmpty(),
+                onBack = ::back, onRepo = { repo(it.owner.login, it.name) },
+            )
+        }
         composable("user/{login}") { b ->
             UserScreen(
                 login = b.arguments?.getString("login").orEmpty(),
                 onBack = ::back,
+                onPeople = ::people,
                 onRepo = { repo(it.owner.login, it.name) },
             )
         }

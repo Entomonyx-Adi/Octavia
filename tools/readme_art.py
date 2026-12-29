@@ -217,7 +217,7 @@ banner = page(f'''<div class="grid-bg"></div>
     <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:38px;width:760px">
       {"".join(f'<div style="display:flex;align-items:center;gap:10px;padding:13px 22px;border-radius:30px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);font-size:21px">{ic(i,22,ACC)}{t}</div>' for i,t in [("palette","Material You"),("grid","Live chart"),("upload","Upload files"),("tag","Releases"),("cloud_off","Offline mode")])}
     </div></div>
-  <div class="mono" style="position:absolute;left:96px;bottom:54px;letter-spacing:5px;font-size:17px;color:#8E8EA0">RC X · SALVAGE · OPEN SOURCE · APACHE 2.0</div>
+  <div class="mono" style="position:absolute;left:96px;bottom:54px;letter-spacing:5px;font-size:17px;color:#8E8EA0">RC XI · REEF · OPEN SOURCE · APACHE 2.0</div>
   <div style="position:absolute;right:300px;top:96px;transform:scale(.92);transform-origin:top right;opacity:.96">{repo_screen()}</div>
   <div style="position:absolute;right:40px;top:150px;transform:scale(.92);transform-origin:top right">{home_screen()}</div>
 ''', 1774, 886)
@@ -257,7 +257,7 @@ cards = "".join(f'''<div style="display:flex;align-items:center;gap:22px;padding
    <div style="width:76px;height:76px;border-radius:50%;background:rgba(124,140,255,.12);border:1px solid rgba(170,182,255,.28);display:flex;align-items:center;justify-content:center;flex:none">{ic(i,34,ACC)}</div>
    <div><div style="font-size:31px;font-weight:600;letter-spacing:-.3px">{t}</div><div style="font-size:24px;color:#9E9DAB;white-space:nowrap;margin-top:6px">{s}</div></div></div>''' for i, t, s in feats)
 features = page(f'''<div style="padding:66px 48px 0">
-   <div class="mono" style="text-align:center;color:{ACC};letter-spacing:8px;font-size:21px">OCTAVIA · SALVAGE</div>
+   <div class="mono" style="text-align:center;color:{ACC};letter-spacing:8px;font-size:21px">OCTAVIA · REEF</div>
    <div style="text-align:center;font-size:62px;font-weight:700;margin:18px 0 48px;letter-spacing:-1px">What it can do</div>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">{cards}</div></div>''', 1200, 1300)
 

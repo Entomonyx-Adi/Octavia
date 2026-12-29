@@ -3,14 +3,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Adishura-05/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20X-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC X"></a>
+  <a href="https://github.com/Leonidas-Adi/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20XI-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC XI"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-AAB6FF?style=flat-square&labelColor=1B1B1F&logo=android&logoColor=white" alt="Android 8.0 or newer">
   <img src="https://img.shields.io/badge/Material-You-C59BFF?style=flat-square&labelColor=1B1B1F&logo=materialdesign&logoColor=white" alt="Material You">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-A0A0A8?style=flat-square&labelColor=1B1B1F" alt="Apache 2.0 licence"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Adishura-05/Octavia/releases/latest"><b>Download</b></a> ·
+  <a href="https://github.com/Leonidas-Adi/Octavia/releases/latest"><b>Download</b></a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#what-it-can-do">Features</a> ·
   <a href="#install">Install</a> ·
@@ -70,7 +70,7 @@ It was built from scratch in Kotlin with stability first: it keeps working offli
 
 ## Install
 
-1. Download `Octavia.apk` from [Releases](https://github.com/Adishura-05/Octavia/releases/latest).
+1. Download `Octavia.apk` from [Releases](https://github.com/Leonidas-Adi/Octavia/releases/latest).
 2. Open it on your phone and tap **Install**. If asked, allow installing apps from this source.
 3. In Octavia, tap **Create a token on GitHub**. The right permissions are already ticked; scroll down and tap **Generate token**.
 4. Copy the token, paste it into Octavia and tap **Sign in**.
@@ -84,7 +84,7 @@ It was built from scratch in Kotlin with stability first: it keeps working offli
 
 | Way | How |
 |:--|:--|
-| Upload button | Open a repository, go to **Files**, open a folder and tap **Upload** |
+| Upload button | Open a repository, go to **Files**, open a folder, tap **Upload** and choose **Photos and videos** (your gallery) or **Files** |
 | Share | In any file manager or gallery, tap **Share → Octavia**, pick a repository and folder, tap **Upload here** |
 | Drag and drop | Put Octavia and your file manager in split screen and drag files onto the repository page |
 
@@ -129,6 +129,9 @@ Tested target: Android 13 interactive panels (for example Z-7500). Works anywher
 | Rename, visibility, archive | Repository **⋮ → Settings**, each with a confirm step |
 | Delete | **Settings → Danger zone**: type the full name to confirm. Needs a token with `delete_repo`; archive is offered first. |
 | Restore a deleted file | Repository **⋮ → Deleted files**: files deleted in the last 50 commits. Tap one to put it back as a new commit. |
+| Forks | Repository **⋮ → Forks** lists everyone who forked it, newest first. |
+| Followers and following | Tap the **followers** or **following** count on any profile. On other people's profiles, **Follow** or **Following** toggles it. |
+| Cover photo | Tap the banner on **Home** and pick a photo. Any size: cropped to 8 : 3 at 1600 × 600. Kept on this phone only. |
 | Restore a deleted repository | **Settings → Account → Deleted repositories** opens GitHub's restore page. GitHub keeps them for 90 days. |
 
 </details>
@@ -263,6 +266,7 @@ Keep a private backup of the keystore and its password: without them, existing i
 
 | Release | Title | Date |
 |:--|:--|:--|
+| RC XI | Reef | 29 Dec 2026 |
 | RC X | Salvage | 12 Dec 2026 |
 | RC IX | Pearl | 8 Dec 2026 |
 | RC VIII | Lighthouse | 8 Dec 2026 |

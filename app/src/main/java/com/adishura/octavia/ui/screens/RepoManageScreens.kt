@@ -1,5 +1,9 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.data.MAX_TOPICS_TEXT
+import com.adishura.octavia.data.MAX_WEBSITE
+import com.adishura.octavia.data.MAX_DESCRIPTION
+import com.adishura.octavia.data.MAX_REPO_NAME
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -109,7 +113,7 @@ fun NewRepoScreen(onBack: () -> Unit, onCreated: (Repo) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             OutlinedTextField(
-                value = name, onValueChange = { name = it.take(100); touched = true },
+                value = name, onValueChange = { name = it.take(MAX_REPO_NAME); touched = true },
                 label = { Text("Name") }, singleLine = true,
                 isError = touched && problem != null,
                 supportingText = {
@@ -122,7 +126,7 @@ fun NewRepoScreen(onBack: () -> Unit, onCreated: (Repo) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
-                value = description, onValueChange = { description = it.take(350) },
+                value = description, onValueChange = { description = it.take(MAX_DESCRIPTION) },
                 label = { Text("Description (optional)") }, minLines = 2, maxLines = 4,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -269,11 +273,11 @@ fun RepoSettingsScreen(
 
                 // Details
                 Section("Details") {
-                    OutlinedTextField(description, { description = it.take(350) }, label = { Text("Description") },
+                    OutlinedTextField(description, { description = it.take(MAX_DESCRIPTION) }, label = { Text("Description") },
                         minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(homepage, { homepage = it.take(255) }, label = { Text("Website") },
+                    OutlinedTextField(homepage, { homepage = it.take(MAX_WEBSITE) }, label = { Text("Website") },
                         singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(topics, { topics = it.take(1200) }, label = { Text("Topics") },
+                    OutlinedTextField(topics, { topics = it.take(MAX_TOPICS_TEXT) }, label = { Text("Topics") },
                         supportingText = { Text("Separate with commas, e.g. android, kotlin") },
                         modifier = Modifier.fillMaxWidth())
                     val parsed = normalizeTopics(topics)
@@ -295,7 +299,7 @@ fun RepoSettingsScreen(
                 Section("Name") {
                     val problem = repoNameProblem(newName)
                     val final = normalizeRepoName(newName)
-                    OutlinedTextField(newName, { newName = it.take(100) }, label = { Text("Repository name") }, singleLine = true,
+                    OutlinedTextField(newName, { newName = it.take(MAX_REPO_NAME) }, label = { Text("Repository name") }, singleLine = true,
                         isError = problem != null,
                         supportingText = {
                             when {
