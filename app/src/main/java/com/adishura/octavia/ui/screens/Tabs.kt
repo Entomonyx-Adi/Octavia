@@ -1,5 +1,6 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.data.MAX_QUERY
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,8 +20,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.layout.Box
+import com.adishura.octavia.ui.components.readable
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -34,7 +38,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -42,7 +45,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -53,7 +55,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.adishura.octavia.R
-import com.adishura.octavia.data.MAX_QUERY
 import com.adishura.octavia.data.Repo
 import com.adishura.octavia.ui.components.AutoLoad
 import com.adishura.octavia.ui.components.Avatar
@@ -76,12 +77,14 @@ private fun TabScaffold(
     title: String,
     onRefresh: () -> Unit,
     actions: @Composable () -> Unit = {},
+    fab: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
+        floatingActionButton = fab,
         topBar = {
             TopAppBar(
                 title = { Text(title, style = MaterialTheme.typography.titleLarge) },
@@ -94,34 +97,36 @@ private fun TabScaffold(
             isRefreshing = false,
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize().padding(pad),
-        ) { content() }
+        ) { Box(Modifier.fillMaxSize().readable()) { content() } }
     }
 }
 
 @Composable
-fun HomeTab(onRepo: (Repo) -> Unit, onSignOut: () -> Unit) {
+fun HomeTab(onRepo: (Repo) -> Unit, onSettings: () -> Unit, onPeople: (String, Boolean) -> Unit = { _, _ -> }) {
     val gh = LocalGitHub.current
     var reload by rememberSaveable { mutableIntStateOf(0) }
-    var confirm by remember { mutableStateOf(false) }
     val me = rememberLoad("me", reload) { gh.me() }
     val login = (me as? Load.Done)?.value?.login
     val chart = rememberLoad("chart", login, reload) {
         gh.contributions(login ?: throw IllegalStateException("Loading…"))
     }
-    val repos = rememberLoad("recent", reload) { gh.myRepos(1).take(8) }
+    val repoVersion by RepoEvents.version.collectAsState()
+    val repos = rememberLoad("recent", reload, repoVersion) { gh.myRepos(1).take(8) }
+    var editCover by rememberSaveable { mutableStateOf(false) }
 
     TabScaffold(
         title = "Octavia",
         onRefresh = { reload++ },
         actions = {
-            IconButton(onClick = { confirm = true }) {
-                Icon(painterResource(R.drawable.ic_logout), "Sign out")
+            IconButton(onClick = onSettings) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Settings, "Settings")
             }
         },
     ) {
         LoadView(me, onRetry = { reload++ }) { user ->
+            if (editCover) CoverDialog(onDismiss = { editCover = false })
             LazyColumn(Modifier.fillMaxSize()) {
-                profileItems(user, chart, "Recently updated")
+                profileItems(user, chart, "Recently updated", onCover = { editCover = true }, onPeople = { onPeople(user.login, it) })
                 when (repos) {
                     Load.Loading -> item { Text("Loading repositories…", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     is Load.Failed -> item { Text(repos.message, Modifier.padding(20.dp)) }
@@ -131,30 +136,31 @@ fun HomeTab(onRepo: (Repo) -> Unit, onSignOut: () -> Unit) {
             }
         }
     }
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text("Sign out?") },
-            text = { Text("Your token will be removed from this device.") },
-            confirmButton = { TextButton(onClick = { confirm = false; onSignOut() }) { Text("Sign out") } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
-        )
-    }
 }
 
 @Composable
-fun ReposTab(onRepo: (Repo) -> Unit) {
+fun ReposTab(onRepo: (Repo) -> Unit, onNewRepo: () -> Unit) {
     val gh = LocalGitHub.current
     var reload by rememberSaveable { mutableIntStateOf(0) }
+    val repoVersion by RepoEvents.version.collectAsState()
     var filter by rememberSaveable { mutableStateOf("All") }
     val visibility = when (filter) { "Public" -> "public"; "Private" -> "private"; else -> "all" }
-    val pager = rememberPager<Repo>("repos", visibility, reload, key = { it.id }) { gh.myRepos(it, visibility) }
+    val pager = rememberPager<Repo>("repos", visibility, reload, repoVersion, key = { it.id }) { gh.myRepos(it, visibility) }
     val state by pager.state.collectAsState()
     val shown = if (filter == "Forks") state.copy(items = state.items.filter { it.fork }) else state
     val list = rememberLazyListState()
     AutoLoad(list, pager)
 
-    TabScaffold("Repositories", { reload++ }) {
+    TabScaffold(
+        "Repositories", { reload++ },
+        fab = {
+            androidx.compose.material3.ExtendedFloatingActionButton(
+                onClick = onNewRepo,
+                icon = { Icon(androidx.compose.material.icons.Icons.Filled.Add, null) },
+                text = { Text("New") },
+            )
+        },
+    ) {
         LazyColumn(Modifier.fillMaxSize(), state = list) {
             item(key = "__filters") {
                 Row(

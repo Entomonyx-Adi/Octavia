@@ -1,7 +1,6 @@
 <resources>
     <!-- Icon: black on white in light mode, white on black in dark mode -->
-    <color name="octavia_bg">#FFFFFF</color>
-    <color name="octavia_fg">#111111</color>
+    <color name="octavia_bg">#110C2E</color>
     <color name="splash_bg">#FFFFFF</color>
 
     <style name="Theme.Octavia" parent="android:Theme.Material.Light.NoActionBar">

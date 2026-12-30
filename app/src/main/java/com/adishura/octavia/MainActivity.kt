@@ -1,16 +1,32 @@
 package com.adishura.octavia
 
+import com.adishura.octavia.ui.screens.IssueScreen
+import com.adishura.octavia.ui.screens.CommitScreen
+import com.adishura.octavia.ui.screens.ForksScreen
+import com.adishura.octavia.ui.screens.PeopleScreen
 import android.content.Intent
 import android.widget.Toast
 import androidx.core.content.IntentCompat
 import androidx.compose.runtime.LaunchedEffect
 import com.adishura.octavia.ui.screens.PickRepoScreen
+import com.adishura.octavia.ui.screens.DeletedFilesScreen
+import com.adishura.octavia.ui.screens.NewRepoScreen
+import com.adishura.octavia.ui.screens.RepoSettingsScreen
 import com.adishura.octavia.ui.screens.ReleaseScreen
 import com.adishura.octavia.ui.screens.ReleaseEditScreen
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.adishura.octavia.data.AppSettings
+import com.adishura.octavia.data.UnlockResult
+import com.adishura.octavia.ui.components.LocalAppSettings
+import com.adishura.octavia.ui.screens.SettingsScreen
+import com.adishura.octavia.ui.screens.LockScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -55,6 +71,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.adishura.octavia.data.GitHub
+import com.adishura.octavia.data.Http
 import com.adishura.octavia.data.TokenStore
 import com.adishura.octavia.ui.components.LocalGitHub
 import com.adishura.octavia.ui.screens.FileScreen
@@ -66,6 +83,31 @@ import com.adishura.octavia.ui.theme.OctaviaTheme
 
 class MainActivity : ComponentActivity() {
     private val main = Handler(Looper.getMainLooper())
+    private lateinit var settings: AppSettings
+    /** App lock: true while the PIN screen must be shown. */
+    private val locked = mutableStateOf(false)
+    private var stoppedAt = 0L
+    /** Set once the UI exists; removes the token and the lock. */
+    private var signOut: () -> Unit = {}
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("locked", locked.value)
+        outState.putLong("stoppedAt", stoppedAt)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        stoppedAt = SystemClock.elapsedRealtime()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Lock again after the chosen time away (e.g. the panel was left for the next class).
+        if (::settings.isInitialized && settings.lockEnabled && stoppedAt > 0 &&
+            SystemClock.elapsedRealtime() - stoppedAt > settings.relockMinutes * 60_000L
+        ) locked.value = true
+    }
     /** Files handed to Octavia with "Share". Kept until uploaded or cancelled. */
     private val shared = mutableStateOf<List<Uri>>(emptyList())
 
@@ -97,13 +139,28 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val store = TokenStore(this)
+        settings = AppSettings(this)
+        // A rotation or theme change recreates the screen: keep the lock state, don't re-lock.
+        locked.value = savedInstanceState?.getBoolean("locked") ?: settings.lockEnabled
+        stoppedAt = savedInstanceState?.getLong("stoppedAt") ?: 0L
         val crash = CrashLog.read(this)
         if (savedInstanceState == null) readShare(intent)
 
         setContent {
-            OctaviaTheme {
+          val base = LocalDensity.current
+          CompositionLocalProvider(
+              LocalAppSettings provides settings,
+              // Zoom scales text and touch targets together, for classroom panels.
+              LocalDensity provides Density(base.density * settings.zoom, base.fontScale),
+          ) {
+            OctaviaTheme(wallpaperColours = settings.wallpaperColours) {
+              Box(Modifier.fillMaxSize()) {
                 Surface {
                     var token by remember { mutableStateOf(store.token) }
+                    signOut = {
+                        store.token = null; token = null; settings.clearLock(); settings.removeCover(); locked.value = false
+                        Http.clearCache()
+                    }
                     var expired by remember { mutableStateOf(false) }
                     var crashText by remember { mutableStateOf(crash) }
                     val current = token
@@ -116,7 +173,8 @@ class MainActivity : ComponentActivity() {
                                 // Called from a network thread: switch to the main thread.
                                 main.post {
                                     if (token == current) {
-                                        GitHub.clearCache()
+                                        // Revoked token: forget saved pages too, like signing out.
+                                        Http.clearCache()
                                         store.token = null; token = null; expired = true
                                     }
                                 }
@@ -128,7 +186,7 @@ class MainActivity : ComponentActivity() {
                                     token = current,
                                     shared = shared.value,
                                     clearShared = { shared.value = emptyList() },
-                                ) { GitHub.clearCache(); store.token = null; token = null }
+                                ) { signOut() }
                                 OfflinePill(gh, Modifier.align(Alignment.BottomCenter))
                             }
                         }
@@ -138,7 +196,17 @@ class MainActivity : ComponentActivity() {
                         CrashDialog(text) { CrashLog.clear(this@MainActivity); crashText = null }
                     }
                 }
+                if (locked.value && settings.lockEnabled) {
+                    BackHandler { moveTaskToBack(true) }
+                    LockScreen(
+                        onUnlock = { entry -> settings.unlock(entry).also { if (it == UnlockResult.Ok) locked.value = false } },
+                        onBiometricOk = { locked.value = false },
+                        onSignOut = { signOut() },
+                    )
+                }
+              }
             }
+          }
         }
     }
 }
@@ -221,6 +289,8 @@ private fun OctaviaNav(
     val e: (String) -> String = { Uri.encode(it) }
     fun repo(owner: String, name: String) = nav.navigate("repo/${e(owner)}/${e(name)}")
     fun user(login: String) = nav.navigate("user/${e(login)}")
+    fun people(login: String, following: Boolean) =
+        nav.navigate("people/${e(login)}/${if (following) "following" else "followers"}")
     // Ignore a second back tap while the first pop is animating (avoids an empty back stack).
     fun back() { if (nav.previousBackStackEntry != null) nav.popBackStack() }
 
@@ -238,7 +308,35 @@ private fun OctaviaNav(
                 onRepoName = ::repo,
                 onUser = ::user,
                 onSignOut = onSignOut,
+                onNewRepo = { nav.navigate("newRepo") },
+                onSettings = { nav.navigate("settings") },
+                onPeople = ::people,
             )
+        }
+        composable("settings") {
+            SettingsScreen(onBack = ::back, onSignOut = onSignOut)
+        }
+        composable("newRepo") {
+            NewRepoScreen(
+                onBack = ::back,
+                onCreated = { r ->
+                    nav.navigate("repo/${e(r.owner.login)}/${e(r.name)}") { popUpTo("newRepo") { inclusive = true } }
+                },
+            )
+        }
+        composable("repoSettings/{owner}/{name}") { b ->
+            val owner = b.arguments?.getString("owner").orEmpty()
+            val name = b.arguments?.getString("name").orEmpty()
+            RepoSettingsScreen(
+                owner, name,
+                onBack = ::back,
+                // The old repo page is stale after a rename or delete: rebuild from Home.
+                onRenamed = { newName -> nav.navigate("repo/${e(owner)}/${e(newName)}") { popUpTo("main") } },
+                onDeleted = { nav.popBackStack("main", inclusive = false) },
+            )
+        }
+        composable("deleted/{owner}/{name}") { b ->
+            DeletedFilesScreen(b.arguments?.getString("owner").orEmpty(), b.arguments?.getString("name").orEmpty(), onBack = ::back)
         }
         composable("pick") {
             PickRepoScreen(
@@ -260,11 +358,16 @@ private fun OctaviaNav(
                 onSharedDone = clearShared,
                 onRelease = { id -> nav.navigate("release/${e(owner)}/${e(name)}/$id") },
                 onNewRelease = { nav.navigate("releaseEdit/${e(owner)}/${e(name)}") },
+                onSettings = { nav.navigate("repoSettings/${e(owner)}/${e(name)}") },
+                onDeletedFiles = { nav.navigate("deleted/${e(owner)}/${e(name)}") },
+                onForks = { nav.navigate("forks/${e(owner)}/${e(name)}") },
                 onBack = ::back,
                 onUser = ::user,
-                onFile = { r, item ->
-                    nav.navigate("file/${e(r.owner.login)}/${e(r.name)}/${e(r.defaultBranch)}?path=${e(item.path)}&size=${item.size}")
+                onFile = { r, item, branch ->
+                    nav.navigate("file/${e(r.owner.login)}/${e(r.name)}/${e(branch)}?path=${e(item.path)}&size=${item.size}")
                 },
+                onCommit = { sha -> nav.navigate("commit/${e(owner)}/${e(name)}/${e(sha)}") },
+                onIssue = { n -> nav.navigate("issue/${e(owner)}/${e(name)}/$n") },
             )
         }
         composable(
@@ -317,10 +420,37 @@ private fun OctaviaNav(
                 },
             )
         }
+        composable("people/{login}/{kind}") { b ->
+            PeopleScreen(
+                login = b.arguments?.getString("login").orEmpty(),
+                following = b.arguments?.getString("kind") == "following",
+                onBack = ::back,
+                onUser = ::user,
+            )
+        }
+        composable("commit/{owner}/{name}/{sha}") { b ->
+            CommitScreen(
+                b.arguments?.getString("owner").orEmpty(), b.arguments?.getString("name").orEmpty(),
+                b.arguments?.getString("sha").orEmpty(), onBack = ::back,
+            )
+        }
+        composable("issue/{owner}/{name}/{number}") { b ->
+            IssueScreen(
+                b.arguments?.getString("owner").orEmpty(), b.arguments?.getString("name").orEmpty(),
+                b.arguments?.getString("number")?.toIntOrNull() ?: 0, onBack = ::back,
+            )
+        }
+        composable("forks/{owner}/{name}") { b ->
+            ForksScreen(
+                b.arguments?.getString("owner").orEmpty(), b.arguments?.getString("name").orEmpty(),
+                onBack = ::back, onRepo = { repo(it.owner.login, it.name) },
+            )
+        }
         composable("user/{login}") { b ->
             UserScreen(
                 login = b.arguments?.getString("login").orEmpty(),
                 onBack = ::back,
+                onPeople = ::people,
                 onRepo = { repo(it.owner.login, it.name) },
             )
         }

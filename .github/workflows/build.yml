@@ -47,6 +47,8 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # Public Client ID of Octavia's GitHub OAuth App (a repository variable, not a secret).
+          OCTAVIA_CLIENT_ID: ${{ vars.OCTAVIA_CLIENT_ID }}
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
           chmod +x gradlew

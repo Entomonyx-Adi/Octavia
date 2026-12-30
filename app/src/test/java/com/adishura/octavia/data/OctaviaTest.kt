@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.UnknownHostException
@@ -35,7 +36,8 @@ class OctaviaTest {
     }
 
     @Test fun friendlyOffline() {
-        assertEquals("You're offline. Check your connection.", friendly(UnknownHostException("api.github.com")))
+        assertEquals("Couldn't reach GitHub. Check your internet connection.", friendly(UnknownHostException("api.github.com")))
+        assertEquals("Couldn't reach GitHub. Check your internet connection.", friendly(java.net.ConnectException("refused")))
     }
 
     @Test fun parsesRepoWithMissingAndNullFields() {
@@ -122,5 +124,193 @@ class OctaviaTest {
         assertEquals("RC-VII", r.title)
         assertTrue(r.draft)
         assertEquals("sha256:ab", r.assets[0].digest)
+    }
+
+    @Test fun repoNames() {
+        assertNull(repoNameProblem("Octavia"))
+        assertEquals("Phyto-Helios", normalizeRepoName("Phyto Helios"))
+        assertEquals("a-b.c_d", normalizeRepoName(" a/b.c_d "))
+        assertTrue(repoNameProblem("")!!.startsWith("Enter"))
+        assertTrue(repoNameProblem("x.git") != null)
+        assertTrue(repoNameProblem("..") != null)
+        assertTrue(repoNameProblem("a".repeat(101)) != null)
+    }
+
+    @Test fun topics() {
+        assertEquals(listOf("android", "kotlin", "material-you"), normalizeTopics("Android, kotlin  Material_You, android"))
+        assertEquals(20, normalizeTopics((1..30).joinToString(",") { "t$it" }).size)
+        assertTrue(normalizeTopics(" , ,").isEmpty())
+    }
+
+    @Test fun zoomSnaps() {
+        assertEquals(1.0f, snapZoom(0.4f))
+        assertEquals(1.5f, snapZoom(1.45f))
+        assertEquals(1.75f, snapZoom(9f))
+    }
+
+    @Test fun pinRules() {
+        assertNull(pinProblem("1234"))
+        assertNull(pinProblem("12345678"))
+        assertTrue(pinProblem("123") != null)
+        assertTrue(pinProblem("123456789") != null)
+        assertTrue(pinProblem("12a4") != null)
+    }
+
+    @Test fun pinHashIsSaltedAndStable() {
+        assertEquals(hashPin("1234", "s1"), hashPin("1234", "s1"))
+        assertFalse(hashPin("1234", "s1") == hashPin("1234", "s2"))
+        assertFalse(hashPin("1234", "s1") == hashPin("1235", "s1"))
+        assertEquals(64, hashPin("1234", "s1").length)
+    }
+
+    // RFC 6238 test vectors (SHA-1), last 6 digits.
+    @Test fun totpMatchesRfc6238() {
+        val secret = "12345678901234567890".toByteArray()
+        assertEquals("287082", Totp.code(secret, 59))
+        assertEquals("081804", Totp.code(secret, 1111111109))
+        assertEquals("005924", Totp.code(secret, 1234567890))
+        assertEquals("279037", Totp.code(secret, 2000000000))
+    }
+
+    @Test fun totpAllowsSmallClockDrift() {
+        val secret = "12345678901234567890".toByteArray()
+        val now = 1234567890L
+        assertTrue(Totp.verify(secret, Totp.code(secret, now - 30), now))
+        assertTrue(Totp.verify(secret, Totp.code(secret, now + 30), now))
+        assertFalse(Totp.verify(secret, Totp.code(secret, now + 120), now))
+        assertFalse(Totp.verify(secret, "12345", now))
+    }
+
+    @Test fun base32() {
+        assertEquals("MZXW6YTBOI", Totp.base32Encode("foobar".toByteArray()))
+        assertEquals("", Totp.base32Encode(ByteArray(0)))
+        assertEquals(32, Totp.base32Encode(ByteArray(20) { it.toByte() }).length) // 160-bit secret
+    }
+
+    @Test fun otpauthUri() {
+        val u = Totp.uri("ABC", "GitHub on Android")
+        assertTrue(u.startsWith("otpauth://totp/Octavia:GitHub%20on%20Android?secret=ABC"))
+        assertTrue(u.contains("issuer=Octavia"))
+    }
+
+    @Test fun relockStops() {
+        assertEquals(listOf(0, 5, 10, 15, 30, 60), RELOCK_MINUTES)
+    }
+
+    // ---- RC X: deleted files ----
+    @Test fun lookbackUsesParentOfOldest() {
+        val commits = listOf(CommitRef("c3", listOf(ShaRef("c2"))), CommitRef("c2", listOf(ShaRef("c1"))))
+        assertEquals("c1", lookbackBase(commits))
+    }
+
+    @Test fun lookbackAtRootCommit() {
+        assertEquals("c1", lookbackBase(listOf(CommitRef("c2", listOf(ShaRef("c1"))), CommitRef("c1"))))
+        assertEquals(null, lookbackBase(listOf(CommitRef("c1"))))
+        assertEquals(null, lookbackBase(emptyList()))
+    }
+
+    @Test fun onlyRemovedFilesCount() {
+        val c = Compare(listOf(
+            CompareFile("src/b.kt", "removed"), CompareFile("A.md", "removed"),
+            CompareFile("x.kt", "modified"), CompareFile("y.kt", "renamed"), CompareFile("z.kt", "added"),
+        ))
+        val d = deletedFiles(c, "base")
+        assertEquals(listOf("A.md", "src/b.kt"), d.map { it.path })
+        assertEquals("src", d[1].folder); assertEquals("b.kt", d[1].name); assertEquals("", d[0].folder)
+        assertEquals("base", d[0].base)
+    }
+
+    @Test fun restoreModes() {
+        assertEquals("100644", restoreMode("file"))
+        assertEquals("120000", restoreMode("symlink"))
+        assertEquals(null, restoreMode("submodule"))
+        assertEquals(null, restoreMode("dir"))
+    }
+
+    @Test fun coverCropsToBanner() {
+        assertEquals(listOf(0, 1050, 4000, 1500), centreCover(4000, 3600).toList())
+        assertEquals(listOf(200, 0, 1600, 600), centreCover(2000, 600).toList())
+        assertEquals(4, sampleSizeFor(4000, 3000, 600))
+        assertEquals(1, sampleSizeFor(800, 600, 600))
+    }
+
+    @Test fun textLimitsStayInGitHubsRange() {
+        assertEquals(100, MAX_REPO_NAME)
+        assertTrue(MAX_NOTES <= 125_000)
+    }
+
+    // ---- Commits, issues and pull requests (shapes from GitHub's REST reference) ----
+    @Test fun parsesGitHubCommit() {
+        val c = json.decodeFromString<Commit>(
+            """{"sha":"6dcb09b5b57875f334f61aebed695e2e4193db5e","html_url":"https://github.com/o/r/commit/6dcb09b",
+                "commit":{"message":"Fix all the bugs\n\nDetails","author":{"name":"Monalisa","email":"m@x","date":"2011-04-14T16:00:49Z"}},
+                "author":{"login":"octocat","avatar_url":"https://github.com/images/error/octocat_happy.gif"},
+                "stats":{"additions":104,"deletions":4,"total":108},
+                "files":[{"filename":"file1.txt","status":"added","additions":103,"deletions":21,"changes":124},
+                         {"filename":"old.txt","status":"renamed","additions":1,"deletions":0,"previous_filename":"older.txt"}]}""",
+        )
+        assertEquals("6dcb09b", c.short); assertEquals("Fix all the bugs", c.title); assertEquals("octocat", c.who)
+        assertEquals(103, c.files[0].additions); assertEquals("renamed", c.files[1].status); assertEquals(104, c.stats!!.additions)
+    }
+
+    @Test fun parsesSearchIssuesAndPulls() {
+        val found = json.decodeFromString<IssueSearch>(
+            """{"total_count":1,"incomplete_results":false,"items":[{"number":1347,"title":"Found a bug","state":"open","comments":3,
+                "user":{"login":"octocat","avatar_url":"u"},"labels":[{"name":"bug","color":"f29513"}],
+                "created_at":"2011-04-22T13:33:48Z","updated_at":"2011-04-22T13:33:48Z","body":"I'm having a problem"}]}""",
+        )
+        val i = found.items.single()
+        assertFalse(i.isPull); assertEquals(3, i.comments); assertEquals("bug", i.labels.single().name)
+        // The pull request list puts merged_at at the top level and has no comment count.
+        val pull = json.decodeFromString<List<Issue>>(
+            """[{"number":42,"title":"Amazing new feature","state":"closed","user":{"login":"octocat","avatar_url":"u"},
+                "labels":[],"created_at":"2011-01-26T19:01:12Z","updated_at":"2011-01-26T19:01:12Z","merged_at":"2011-01-26T19:01:12Z","draft":false}]""",
+        ).single().let { it.copy(pullRequest = PullInfo(mergedAt = it.mergedAt)) }
+        assertTrue(pull.isPull); assertTrue(pull.merged)
+    }
+
+    @Test fun conversationIsOneDocument() {
+        val i = Issue(number = 3, title = "T", user = Owner("kalli"), body = "Steps", createdAt = "2026-12-01T09:00:00Z")
+        val md = conversationMarkdown(i, listOf(IssueComment(Owner("mira"), "Fixed", "2026-12-02T09:00:00Z")))
+        assertTrue(md.startsWith("**@kalli** opened this on 2026-12-01"))
+        assertTrue(md.contains("---\n\n**@mira** commented on 2026-12-02\n\nFixed"))
+        assertEquals(0xFFF29513 to 0xFF1B1B1B, labelColour("f29513"))
+    }
+
+    @Test fun readsDatesWithZoneOrOffset() {
+        assertEquals(parseTime("2026-12-28T09:00:00Z"), parseTime("2026-12-28T10:00:00+01:00"))
+        assertNotNull(parseTime("2024-12-03T05:10:22+01:00"))
+        assertNull(parseTime("")); assertNull(parseTime("yesterday"))
+    }
+
+    @Test fun certificateProblemsAreExplained() {
+        assertTrue(friendly(javax.net.ssl.SSLHandshakeException("bad cert")).contains("secure connection to GitHub"))
+    }
+
+    @Test fun biometricIsALockMode() {
+        assertTrue(LockMode.entries.contains(LockMode.BIOMETRIC))
+    }
+
+    @Test fun deviceCodeParses() {
+        val c = Json { ignoreUnknownKeys = true }.decodeFromString<DeviceCode>(
+            """{"device_code":"3584d83530557fdd1f46af8289938c8ef79f9dc5","user_code":"WDJB-MJHT","verification_uri":"https://github.com/login/device","expires_in":900,"interval":5}""")
+        assertEquals("WDJB-MJHT", c.userCode); assertEquals(900, c.expiresIn); assertEquals(5, c.interval)
+    }
+
+    @Test fun deviceFlowSteps() {
+        assertEquals(DeviceLogin.Step.Done("gho_abc"), DeviceLogin.nextStep(DeviceToken(accessToken = "gho_abc"), 5))
+        assertEquals(DeviceLogin.Step.Wait(5), DeviceLogin.nextStep(DeviceToken(error = "authorization_pending"), 5))
+        assertEquals(DeviceLogin.Step.Wait(10), DeviceLogin.nextStep(DeviceToken(error = "slow_down"), 5))
+        assertEquals(DeviceLogin.Step.Wait(15), DeviceLogin.nextStep(DeviceToken(error = "slow_down", interval = 15), 5))
+        assertTrue((DeviceLogin.nextStep(DeviceToken(error = "access_denied"), 5) as DeviceLogin.Step.Fail).message.contains("cancelled"))
+        assertTrue((DeviceLogin.nextStep(DeviceToken(error = "expired_token"), 5) as DeviceLogin.Step.Fail).message.contains("expired"))
+        assertTrue((DeviceLogin.nextStep(DeviceToken(error = "device_flow_disabled"), 5) as DeviceLogin.Step.Fail).message.contains("personal access token"))
+    }
+
+    @Test fun deviceFlowOnlyOpensGitHub() {
+        assertEquals("https://github.com/login/device", DeviceLogin.safePage("https://github.com/login/device"))
+        assertEquals(DeviceLogin.DEVICE_PAGE, DeviceLogin.safePage("https://evil.example/login/device"))
+        assertEquals(DeviceLogin.DEVICE_PAGE, DeviceLogin.safePage("http://github.com/login/device"))
+        assertEquals(DeviceLogin.DEVICE_PAGE, DeviceLogin.safePage("javascript:alert(1)"))
     }
 }

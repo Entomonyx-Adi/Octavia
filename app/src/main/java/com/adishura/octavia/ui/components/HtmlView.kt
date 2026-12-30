@@ -1,5 +1,13 @@
 package com.adishura.octavia.ui.components
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import android.annotation.SuppressLint
 import android.graphics.Color as AColor
 import android.view.MotionEvent
@@ -26,6 +34,8 @@ private fun Color.css(): String {
 @Composable
 fun HtmlView(html: String, baseUrl: String, modifier: Modifier = Modifier, pull: PullState? = null) {
     val c = MaterialTheme.colorScheme
+    // The WebView ignores Compose's zoom, so pass it on as text zoom.
+    val zoom = (LocalAppSettings.current.zoom * 100).toInt()
     val css = """
         <style>
           :root { color-scheme: light dark; }
@@ -48,7 +58,17 @@ fun HtmlView(html: String, baseUrl: String, modifier: Modifier = Modifier, pull:
         </style>
     """.trimIndent()
     val page = "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'>$css</head><body>$html</body></html>"
-    AndroidView(
+    // Android can stop a page's renderer (low memory, or a renderer crash). Without handling
+    // that, the whole app would close. Instead the WebView is rebuilt once, then a note is shown.
+    var lost by remember { mutableIntStateOf(0) }
+    if (lost >= 2) {
+        androidx.compose.foundation.layout.Column(modifier.padding(24.dp)) {
+            Text("This page couldn't be shown.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.material3.TextButton(onClick = { lost = 0 }) { Text("Try again") }
+        }
+        return
+    }
+    key(lost) { AndroidView(
         modifier = modifier,
         factory = { ctx ->
             PullWebView(ctx, pull).apply {
@@ -60,18 +80,24 @@ fun HtmlView(html: String, baseUrl: String, modifier: Modifier = Modifier, pull:
                         openUrl(ctx, request.url.toString())
                         return true
                     }
+
+                    override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                        lost++ // a new key drops this WebView (destroyed in onRelease) and builds a fresh one
+                        return true
+                    }
                 }
             }
         },
         // Only reload when the page actually changed, not on every recomposition.
         update = {
+            if (it.settings.textZoom != zoom) it.settings.textZoom = zoom
             if (it.tag != page) {
                 it.tag = page
                 it.loadDataWithBaseURL(baseUrl, page, "text/html", "utf-8", null)
             }
         },
         onRelease = { it.destroy() },
-    )
+    ) }
 }
 
 /**

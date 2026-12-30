@@ -92,7 +92,7 @@ fun ContributionCard(state: Load<ContributionCalendar>) {
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Spacer(Modifier.size(12.dp))
-                    ContributionGrid(state.value, scroll, progress.value)
+                    ContributionGrid(state.value, scroll) { progress.value }
                     Spacer(Modifier.size(10.dp))
                     Legend()
                 }
@@ -145,7 +145,7 @@ private fun easeOutBack(t: Float): Float {
 }
 
 @Composable
-private fun ContributionGrid(cal: ContributionCalendar, scroll: ScrollState, progress: Float) {
+private fun ContributionGrid(cal: ContributionCalendar, scroll: ScrollState, progressOf: () -> Float) {
     val colors = levels()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val measurer = rememberTextMeasurer()
@@ -163,6 +163,8 @@ private fun ContributionGrid(cal: ContributionCalendar, scroll: ScrollState, pro
         }
         Box(Modifier.horizontalScroll(scroll)) {
             Canvas(Modifier.width((CELL + GAP) * cal.weeks.size).height(MONTH_H + (CELL + GAP) * 7)) {
+                // Read here, in the draw phase, so animation frames redraw without recomposing.
+                val progress = progressOf()
                 val step = (CELL + GAP).toPx()
                 val cell = CELL.toPx()
                 val radius = CornerRadius(3.dp.toPx())

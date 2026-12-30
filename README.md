@@ -3,14 +3,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Adishura-05/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20IX-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC IX"></a>
+  <a href="https://github.com/Leonidas-Adi/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20XIV-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC XIV"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-AAB6FF?style=flat-square&labelColor=1B1B1F&logo=android&logoColor=white" alt="Android 8.0 or newer">
   <img src="https://img.shields.io/badge/Material-You-C59BFF?style=flat-square&labelColor=1B1B1F&logo=materialdesign&logoColor=white" alt="Material You">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-A0A0A8?style=flat-square&labelColor=1B1B1F" alt="Apache 2.0 licence"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Adishura-05/Octavia/releases/latest"><b>Download</b></a> ·
+  <a href="https://github.com/Leonidas-Adi/Octavia/releases/latest"><b>Download</b></a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#what-it-can-do">Features</a> ·
   <a href="#install">Install</a> ·
@@ -25,7 +25,7 @@
 
 Octavia is a GitHub app for Android. You can see your profile and contribution chart, browse your repositories, read code and READMEs, keep up with notifications and search GitHub, all in a clean Material You design that takes its colours from your wallpaper.
 
-It was built from scratch in Kotlin with stability first: it keeps working offline, explains errors in plain words, and saves a report you can share if anything ever goes wrong. Its name and icon come from the octopus: its face is a terminal prompt, and its tentacles end in git commits.
+It was built from scratch in Kotlin with stability first: it keeps working offline, explains errors in plain words, and saves a report you can share if anything ever goes wrong. Its name and icon come from the octopus: a single tentacle that forks like a git branch, with its suckers as the commits.
 
 ---
 
@@ -62,7 +62,7 @@ It was built from scratch in Kotlin with stability first: it keeps working offli
 | Repository settings | Description, website, topics, rename, visibility, archive, delete |
 | File viewer | Code with line numbers, Markdown, images and SVG, copy |
 | Profile | Any user's profile, chart and repositories |
-| Settings | Zoom, colours, app lock (PIN or authenticator), sign out |
+| Settings | Zoom, colours, app lock (PIN, authenticator, fingerprint or face), sign out |
 
 </details>
 
@@ -70,21 +70,21 @@ It was built from scratch in Kotlin with stability first: it keeps working offli
 
 ## Install
 
-1. Download `Octavia.apk` from [Releases](https://github.com/Adishura-05/Octavia/releases/latest).
+1. Download `Octavia.apk` from [Releases](https://github.com/Leonidas-Adi/Octavia/releases/latest).
 2. Open it on your phone and tap **Install**. If asked, allow installing apps from this source.
 3. In Octavia, tap **Create a token on GitHub**. The right permissions are already ticked; scroll down and tap **Generate token**.
 4. Copy the token, paste it into Octavia and tap **Sign in**.
 
 **Works on:** Android 8 or newer. On Android 12 and newer the app takes its colours from your wallpaper. Themed icons need Android 13 and a launcher that supports them.
 
-**Updating:** each new release installs over the last one and keeps you signed in. Coming from a build before RC VII? Uninstall it once first: RC VII is signed with a new key.
+**Updating:** each new release installs over the last one and keeps you signed in. Coming from a build before RC VI? Uninstall it once first: RC VI is signed with a new key.
 
 <details>
 <summary><b>Uploading files</b></summary>
 
 | Way | How |
 |:--|:--|
-| Upload button | Open a repository, go to **Files**, open a folder and tap **Upload** |
+| Upload button | Open a repository, go to **Files**, open a folder, tap **Upload** and choose **Photos and videos** (your gallery) or **Files** |
 | Share | In any file manager or gallery, tap **Share → Octavia**, pick a repository and folder, tap **Upload here** |
 | Drag and drop | Put Octavia and your file manager in split screen and drag files onto the repository page |
 
@@ -113,7 +113,7 @@ Each attached file shows its size, download count and SHA-256 checksum.
 | Readable columns | Content stays in a centred column instead of stretching across the screen |
 | Zoom | **Settings → Zoom** slider: 100% to 175%. Text, buttons and READMEs grow together. 150% suits most panels. |
 | Colours | **Settings → Colours**: wallpaper colours, or Octavia's indigo on panels without them |
-| App lock | **Settings → App lock**: PIN or authenticator app (Stratum, Aegis…). Locks again every time, or after 5, 10, 15, 30 or 60 minutes closed. |
+| App lock | **Settings → App lock**: PIN, authenticator app (Stratum, Aegis…), or fingerprint or face (Android 11+). Locks again every time, or after 5, 10, 15, 30 or 60 minutes closed. |
 
 Tested target: Android 13 interactive panels (for example Z-7500). Works anywhere Octavia installs.
 
@@ -128,6 +128,14 @@ Tested target: Android 13 interactive panels (for example Z-7500). Works anywher
 | Edit details | Repository **⋮ → Settings → Details**: description, website, topics |
 | Rename, visibility, archive | Repository **⋮ → Settings**, each with a confirm step |
 | Delete | **Settings → Danger zone**: type the full name to confirm. Needs a token with `delete_repo`; archive is offered first. |
+| Restore a deleted file | Repository **⋮ → Deleted files**: files deleted in the last 50 commits. Tap one to put it back as a new commit. |
+| Forks | Repository **⋮ → Forks** lists everyone who forked it, newest first. |
+| Commits | Repository **Commits** tab: newest first. Tap one for its message and changed files. |
+| Branches | Tap the branch name above **Files** or **Commits** to switch. README, files, commits and uploads follow it. |
+| Issues and pull requests | Repository **Issues** tab: switch between Issues and Pull requests, Open and Closed. Tap one to read it; reply on the website. |
+| Followers and following | Tap the **followers** or **following** count on any profile. On other people's profiles, **Follow** or **Following** toggles it. |
+| Cover photo | Tap the banner on **Home** and pick a photo. Any size: cropped to 8 : 3 at 1600 × 600. Kept on this phone only. |
+| Restore a deleted repository | **Settings → Account → Deleted repositories** opens GitHub's restore page. GitHub keeps them for 90 days. |
 
 </details>
 
@@ -191,7 +199,7 @@ You need Java 17 and the Android SDK (API 35). Then run:
 - Kotlin · Jetpack Compose · Material 3 · Navigation Compose · OkHttp · kotlinx.serialization · Coil
 - GitHub REST API for everything else; GraphQL for the contribution chart.
 - Every push is tested, linted and built by GitHub Actions. Pushing an `RC-*` tag publishes a release with the APK, `SHA256SUMS.txt` and `SHA1SUMS.txt`.
-- The README graphics are drawn by `tools/readme_art.py`, the icon by `tools/terminal_octopus.py`.
+- The README graphics are drawn by `tools/readme_art.py`, the icon by `tools/make_icon.py`.
 
 | Folder | Contents |
 |:--|:--|
@@ -261,6 +269,11 @@ Keep a private backup of the keystore and its password: without them, existing i
 
 | Release | Title | Date |
 |:--|:--|:--|
+| RC XIV | Ink | 30 Dec 2026 |
+| RC XIII | Tide | 30 Dec 2026 |
+| RC XII | Current | 29 Dec 2026 |
+| RC XI | Reef | 29 Dec 2026 |
+| RC X | Salvage | 12 Dec 2026 |
 | RC IX | Pearl | 8 Dec 2026 |
 | RC VIII | Lighthouse | 8 Dec 2026 |
 | RC VII | Leviathan | 8 Dec 2026 |

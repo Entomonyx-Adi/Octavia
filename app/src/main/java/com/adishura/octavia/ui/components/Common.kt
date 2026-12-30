@@ -1,5 +1,6 @@
 package com.adishura.octavia.ui.components
 
+import com.adishura.octavia.data.parseTime
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -193,8 +194,9 @@ fun compact(n: Int): String = when {
     else -> n.toString()
 }
 
+/** "3d ago" from a date like 2026-12-28T10:00:00Z or 2026-12-28T15:30:00+05:30; "" if unreadable. */
 fun ago(iso: String): String = runCatching {
-    val d = Duration.between(Instant.parse(iso), Instant.now())
+    val d = Duration.between(parseTime(iso) ?: return "", Instant.now())
     when {
         d.toMinutes() < 1 -> "just now"
         d.toHours() < 1 -> "${d.toMinutes()}m ago"

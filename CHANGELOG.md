@@ -1,7 +1,14 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
-  <a href="#rc-vii--nautilus">RC VII</a> ·
+  <a href="#rc-xiv--ink">RC XIV</a> ·
+  <a href="#rc-xiii--tide">RC XIII</a> ·
+  <a href="#rc-xii--current">RC XII</a> ·
+  <a href="#rc-xi--reef">RC XI</a> ·
+  <a href="#rc-x--salvage">RC X</a> ·
+  <a href="#rc-ix--pearl">RC IX</a> ·
+  <a href="#rc-viii--lighthouse">RC VIII</a> ·
+  <a href="#rc-vii--leviathan">RC VII</a> ·
   <a href="#rc-vi--kraken">RC VI</a> ·
   <a href="#rc-v--tidal">RC V</a> ·
   <a href="#rc-iv--tetrix">RC IV</a> ·
@@ -14,39 +21,171 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
-| RC VII | Nautilus | 8 Dec 2026 | Releases: draft, attach files, publish |
-| RC VI | Kraken | 7 Dec 2026 | Upload files, terminal octopus icon |
+| RC XIV | Ink | 30 Dec 2026 | New tentacle icon |
+| RC XIII | Tide | 30 Dec 2026 | Fingerprint or face lock, spacing, clearer connection errors |
+| RC XII | Current | 29 Dec 2026 | Commits, branches, issues and pull requests, swipeable tabs |
+| RC XI | Reef | 29 Dec 2026 | Followers, following, forks, gallery picker, cover photo |
+| RC X | Salvage | 12 Dec 2026 | Restore deleted files and repositories |
+| RC IX | Pearl | 8 Dec 2026 | Minimal Settings: sliders, plain lists, section icons |
+| RC VIII | Lighthouse | 8 Dec 2026 | Classroom panels, authenticator lock, 76% smaller APK |
+| RC VII | Leviathan | 8 Dec 2026 | Create, edit, archive and delete repositories |
+| RC VI | Kraken | 8 Dec 2026 | Upload files, releases, terminal octopus icon |
 | RC V | Tidal | 7 Dec 2026 | Pull to refresh on repository pages |
 | RC IV | Tetrix | 7 Dec 2026 | Compact top bar, wallpaper-coloured icon |
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
 
-## RC VII · Nautilus
+## RC XIV · Ink
+
+*30 December 2026*
+
+**Changed**
+- **New icon: a branching tentacle.** One tentacle rises and forks like a git branch; its suckers are the commits and a ring marks the fork. It is shaded in flat bands from deep indigo to pale lavender, on a deep indigo tile, in the same family as Glacia's iceberg.
+- **Everywhere at once**: home screen (round and rounded-square shapes), splash screen, sign-in screen, the navigation rail on panels and Settings → About.
+- **Themed icons**: on Android 13 and newer, a single-colour version that fades from the base to the tips, with the same suckers and fork ring.
+- **README graphics** use the new icon and the current name and username.
+
+## RC XIII · Tide
+
+*30 December 2026*
+
+**Added**
+- **Fingerprint or face lock**: **Settings → App lock → Fingerprint or face** (Android 11 and newer). Android's own prompt does the check, with your phone's PIN, pattern or password as a backup; Octavia never sees any biometric data. It turns on only after one successful check, so you can't lock yourself out, and "Sign out instead" is always there.
+
+**Fixed**
+- **Switch labels** no longer run into their switch, and a small gap separates a switch from the note under it (Settings, New repository, New release).
+- **Secure connection problems** now say so plainly, instead of a raw network error.
+
+## RC XII · Current
+
+*29 December 2026*
+
+**Added**
+- **Commits**: a new tab lists the latest commits on the branch you're on, with who made them and when. Tap one to see its full message and every file it changed (added, changed, deleted, renamed).
+- **Branches**: tap the branch name above Files or Commits to switch branch. README, Files, Commits and uploads all follow the chosen branch.
+- **Issues and pull requests (read-only)**: a new tab shows issues or pull requests, open or closed, with labels and comment counts. Tap one to read the whole conversation; replying opens the website.
+- **Swipe between tabs**: README, Files, Commits, Issues and Releases now slide smoothly from one to the next, and each tab keeps its place.
+
+**Fixed**
+- **A web page could close the app**: if Android stopped the page renderer (for example when memory runs low), the whole app closed. The page is now rebuilt, and if that fails a "Try again" button is shown.
+- **The keyboard's Done key** now signs in.
+- **The cover photo** no longer fills half the screen on wide panels: it stays at most 180 dp tall.
+
+**Changed**
+- **Removed unused code**: model fields that were never shown, an unused decoder and leftover imports.
+- **Smaller APK** (2.1 MB → 1.9 MB): the same R8 optimisation as Glacia, debug logging and developer-only checks removed.
+- **Smooth tab changes and tab icon pop** at the bottom bar, as in Glacia.
+- **Nothing is copied off the phone**: Android 12+ cloud backups and phone-to-phone transfers now skip Octavia's data, so the token can't travel.
+
+## RC XI · Reef
+
+*29 December 2026*
+
+**Added**
+- **Followers and following**: tap either count on a profile, yours or anyone's, to see the list. Tap a person to open their profile.
+- **Follow button** on other people's profiles: Follow, or Following to unfollow.
+- **Forks**: repository ⋮ → Forks lists every fork, newest first.
+- **Gallery or files**: Upload and Attach files now ask "Photos and videos" (Android's photo picker, no storage permission needed) or "Files".
+- **Cover photo** behind your profile on Home. Any size works: it is cropped to a wide 8 : 3 banner at 1600 × 600. GitHub has no cover photos, so it stays on this phone only and is removed when you sign out.
+
+**Fixed**
+- **Replacing a release file could lose it**: if the new upload failed after the old file was deleted, the file was gone. The new file now uploads under a temporary name first, and the old one is removed only once it's safely on GitHub.
+- **A new, empty repository showed "Not found"**. It now opens as empty.
+- **Publishing a draft from the release page** no longer fills a blank title with the tag name.
+- **A revoked token now also clears saved pages**, the same as signing out.
+
+**Changed**
+- Text limits for names, notes, search and descriptions are kept in one place, so every screen uses the same values.
+
+## RC X · Salvage
+
+*12 December 2026*
+
+**Added**
+- **Deleted files** (repository ⋮ menu, for repositories you can write to): lists files deleted in the last 50 commits. Tap one to put it back where it was, as a new commit. The old copy is reused from the repository's history, so any size works and nothing is downloaded.
+- **Deleted repositories** (Settings → Account): opens GitHub's restore page. GitHub keeps deleted repositories for 90 days.
+
+**Changed**
+- The Files tab refreshes by itself after a file is restored.
+- Removed unused imports left over from the old Settings design.
+
+## RC IX · Pearl
+
+*8 December 2026*
+
+**Changed**
+- **Settings redesigned to be minimal**: no boxed cards or pill buttons. Each section has a small icon and title, separated by thin lines.
+- **Zoom** is now a slider (100%, 125%, 150%, 175%). The new size applies when you lift your finger, so the screen doesn't jump while dragging.
+- **App lock** is a plain list with radio buttons: Off, PIN and Authenticator, now spelled out in full.
+- **Lock again after** is a slider: every time, 5, 10, 15, 30 minutes or 1 hour. Choosing "every time" shows a note that the file picker counts as leaving.
+
+**Fixed**
+- "Authenticator" was cut off in the lock options.
+
+## RC VIII · Lighthouse
 
 *8 December 2026*
 
 **Added**
-- **Releases** tab on every repository, with Draft, Pre-release and Latest badges.
-- Release page with rendered notes and attached files showing size, download count and SHA-256.
-- **Draft release**: tag, branch, title, notes and pre-release switch; **Import notes from .md file** fills the notes (and the title from its first heading).
-- **Attach files** to a release with the same sheet as uploads: progress, replace warning and retry. Files up to 1 GB.
-- **Edit**, **Publish** and **Delete** a release, each with a confirm step. Deleting keeps the tag.
+- **Side rail** instead of the bottom bar on wide screens such as tablets and classroom panels.
+- **Settings** (gear on Home): zoom, colours, app lock and sign out.
+- **Zoom** from 100% to 175%: text, buttons and READMEs grow together, for reading from across a classroom.
+- **Colours**: choose wallpaper colours or Octavia's indigo, for panels without wallpaper colours.
+- **App lock** with a **PIN** or an **authenticator app** (Stratum, Aegis or any TOTP app): scan a QR code once, then unlock with the 6-digit code. Locks again after 1, 5, 15 (default) or 60 minutes closed.
+- Wrong PINs or codes trigger a 30-second wait after 5 tries. "Sign out instead" on the lock screen if you forget the PIN or lose your phone.
+
+**Changed**
+- Content stays in a centred, readable column on wide screens instead of stretching edge to edge.
+- Sign out moved from the Home top bar into Settings. Signing out also clears saved pages, so the next person can't read them offline.
+- **APK is 76% smaller** (8.1 MB → 1.9 MB) and starts faster: unused code is now removed at build time.
+- Lists parse on a background thread, and leaving a screen cancels its download.
+
+**Fixed**
+- Rotating the screen could open a second copy of the page cache.
+- A failed sign-in said "You're offline and this page hasn't been saved yet". It now says GitHub couldn't be reached.
+- Rotating right after unlocking showed the lock again.
+- The live chart redrew the whole card on every animation frame.
+
+## RC VII · Leviathan
+
+*8 December 2026*
+
+**Added**
+- **New repository** from the Repos tab: name, description, public or private, README, licence (Apache 2.0 by default) and .gitignore.
+- Repository **Settings** (⋮ menu, admins only): description, website and topics.
+- **Rename**, **make public or private**, and **archive or unarchive**, each with a confirm step.
+- **Delete** in a Danger zone: archive is offered first, and the full name must be typed to confirm. Needs a token with `delete_repo`.
+
+**Changed**
+- Lists and repository pages refresh by themselves after a repository is created, changed or deleted.
+- Repository page actions moved into a ⋮ menu (Open on GitHub, Settings).
 
 ## RC VI · Kraken
 
-*7 December 2026*
+*8 December 2026*
 
 **Added**
 - Upload files to your repositories in three ways: the **Upload** button in the Files tab, **Share → Octavia** from any app, and **drag and drop** in split screen.
 - A confirm sheet before anything is sent: folder, branch, editable commit message, and a warning when a file will be replaced.
 - Progress for each file, a clear message if one fails, and **Retry failed**.
+- **Releases** tab on every repository, with Draft, Pre-release and Latest badges.
+- Release page with rendered notes and attached files showing size, download count and SHA-256.
+- **Draft release**: tag, branch, title, notes and pre-release switch. **Import notes from .md file** fills the notes, and the title from its first heading.
+- **Attach files** to a release with the same sheet as uploads. Files up to 1 GB.
+- **Edit**, **Publish** and **Delete** a release, each with a confirm step. Deleting keeps the tag.
 
 **Changed**
 - New icon: the octopus now has a terminal prompt `>_` for a face, slightly smaller with more space around it. Black on white in light mode, white on black in dark mode, instead of following the wallpaper. Themed icons still work on Android 13 and newer.
 - Splash screen matches: white in light mode, black in dark mode.
 - Files stream straight from your phone to GitHub, so large files (up to 25 MB) don't load into memory at once.
 - Upload controls only appear on repositories you can write to.
+
+**Security**
+- Release builds are now signed with a private key kept in GitHub Secrets. The old shared key has been removed from the repository.
+- Builds without the secrets (forks, pull requests) use a debug key and can't update the official app.
+- Releases include `SHA1SUMS.txt` alongside `SHA256SUMS.txt`.
+- Coming from an earlier build? Uninstall it once before installing RC VI.
 
 ## RC V · Tidal
 

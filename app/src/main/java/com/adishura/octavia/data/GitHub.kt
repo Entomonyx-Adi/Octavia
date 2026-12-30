@@ -13,6 +13,13 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.coroutineContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Cache
 import okhttp3.CacheControl
 import okhttp3.MediaType.Companion.toMediaType
@@ -26,33 +33,59 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
+ * One HTTP client and one disk cache for the whole app. Creating a new client per screen
+ * rotation would open the same cache folder twice, which can corrupt it.
+ */
+object Http {
+    @Volatile private var shared: OkHttpClient? = null
+
+    /** No cache: used only to check a token at sign-in. */
+    private val plain by lazy {
+        OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+    }
+
+    fun client(cacheDir: File?): OkHttpClient = if (cacheDir == null) plain else shared ?: synchronized(this) {
+        shared ?: OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .cache(Cache(File(cacheDir, "http"), 30L * 1024 * 1024))
+            .build()
+            .also { shared = it }
+    }
+
+    /** Removes every saved page, e.g. on sign-out so the next person can't read them offline. */
+    fun clearCache() {
+        runCatching { shared?.cache?.evictAll() }
+    }
+}
+
+/**
  * GitHub REST + GraphQL client.
  *
  * - Every GET is revalidated with GitHub using the saved ETag. Unchanged pages come back as
  *   304, which load instantly and don't count against the hourly limit.
  * - With no network, saved pages are shown and [offline] turns true.
  * - A 401 calls [onUnauthorized] so the app can return to sign-in.
+ * - Leaving a screen cancels its request; JSON is parsed off the main thread.
  */
 class GitHub(
     private val token: String,
     cacheDir: File? = null,
     private val onUnauthorized: () -> Unit = {},
 ) {
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .apply { if (cacheDir != null) cache(sharedCache(cacheDir)) }
-        .build()
+    private val client = Http.client(cacheDir)
+    /** Saved pages are used offline only inside the app, never when checking a token at sign-in. */
+    private val offlineFallback = cacheDir != null
 
-    // Uploads can take a while for GitHub to process: give them longer.
+    // Uploads can take a while for GitHub to process: give them longer (shares the same pool and cache).
     private val slowClient = client.newBuilder()
         .writeTimeout(300, TimeUnit.SECONDS)
         .readTimeout(300, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
         .build()
 
-    private val base = "https://api.github.com"
+    private val base = com.adishura.octavia.BuildConfig.API_BASE
     private val jsonType = "application/json".toMediaType()
     private val _offline = MutableStateFlow(false)
     val offline: StateFlow<Boolean> = _offline
@@ -82,12 +115,13 @@ class GitHub(
         val isGet = method == "GET"
         val response: Response = try {
             (if (slow) slowClient else client).newCall(request(url, method, accept, body, if (isGet) NO_CACHE else null))
-                .execute()
+                .await()
                 .also { _offline.value = false }
         } catch (e: IOException) {
-            if (!isGet) throw e
+            // Only fall back to saved pages when there is a cache (not during sign-in).
+            if (!isGet || !coroutineContext.isActive || !offlineFallback) throw e
             // No network: fall back to the saved copy, if there is one.
-            val cached = client.newCall(request(url, method, accept, null, CacheControl.FORCE_CACHE)).execute()
+            val cached = client.newCall(request(url, method, accept, null, CacheControl.FORCE_CACHE)).await()
             if (cached.code == 504) { cached.close(); throw OfflineException() }
             _offline.value = true
             cached
@@ -113,8 +147,10 @@ class GitHub(
         }
     }
 
-    private suspend inline fun <reified T> get(path: String): T =
-        json.decodeFromString(call(path).second)
+    private suspend inline fun <reified T> get(path: String): T {
+        val text = call(path).second
+        return withContext(Dispatchers.Default) { json.decodeFromString(text) }
+    }
 
     private fun enc(s: String) = Uri.encode(s)
     private fun encPath(p: String) = p.split('/').joinToString("/") { Uri.encode(it) }
@@ -135,30 +171,30 @@ class GitHub(
 
     suspend fun repo(owner: String, name: String): Repo = get("/repos/${enc(owner)}/${enc(name)}")
 
-    suspend fun contents(owner: String, name: String, path: String): List<ContentItem> {
+    suspend fun contents(owner: String, name: String, path: String, ref: String? = null): List<ContentItem> {
         val (code, body) = call(
-            "/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}",
+            "/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}" + (ref?.let { "?ref=${enc(it)}" } ?: ""),
             allow404 = path.isBlank(),
         )
         // A brand-new repository with no commits answers 404 for its root: show it as empty.
         if (code == 404) return emptyList()
-        val items: List<ContentItem> = json.decodeFromString(body)
+        val items: List<ContentItem> = withContext(Dispatchers.Default) { json.decodeFromString(body) }
         return items.sortedWith(compareBy({ it.type != "dir" }, { it.name.lowercase() }))
     }
 
     /** README rendered to HTML by GitHub; null when the repo has none. */
-    suspend fun readmeHtml(owner: String, name: String): String? {
+    suspend fun readmeHtml(owner: String, name: String, ref: String? = null): String? {
         val (code, body) = call(
-            "/repos/${enc(owner)}/${enc(name)}/readme",
+            "/repos/${enc(owner)}/${enc(name)}/readme" + (ref?.let { "?ref=${enc(it)}" } ?: ""),
             accept = "application/vnd.github.html+json",
             allow404 = true,
         )
         return if (code == 404) null else body
     }
 
-    suspend fun rawFile(owner: String, name: String, path: String): String =
+    suspend fun rawFile(owner: String, name: String, path: String, ref: String? = null): String =
         call(
-            "/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}",
+            "/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}" + (ref?.let { "?ref=${enc(it)}" } ?: ""),
             accept = "application/vnd.github.raw+json",
         ).second
 
@@ -197,6 +233,120 @@ class GitHub(
     ) {
         val body = StreamingUploadBody(resolver, file.uri, file.size, message, branch, sha, onProgress)
         call("/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}", method = "PUT", body = body, slow = true)
+    }
+
+    // ---- Deleted files ----
+    /** Files deleted from [branch] in its last [DELETED_LOOKBACK] commits. Two requests. */
+    suspend fun deletedFiles(owner: String, name: String, branch: String): List<DeletedFile> {
+        val r = "/repos/${enc(owner)}/${enc(name)}"
+        val commits: List<CommitRef> = try {
+            get("$r/commits?sha=${enc(branch)}&per_page=$DELETED_LOOKBACK")
+        } catch (e: GitHubException) {
+            if (e.code == 409) return emptyList() // empty repository
+            throw e
+        }
+        val head = commits.firstOrNull()?.sha ?: return emptyList()
+        val base = lookbackBase(commits) ?: return emptyList()
+        val compare: Compare = get("$r/compare/$base...$head")
+        return deletedFiles(compare, base)
+    }
+
+    /**
+     * Puts [file] back on [branch] as one new commit. The old copy is reused from git's
+     * history, so nothing is downloaded or uploaded and any size works.
+     */
+    suspend fun restoreFile(owner: String, name: String, branch: String, file: DeletedFile) {
+        val r = "/repos/${enc(owner)}/${enc(name)}"
+        if (pathInfo(owner, name, branch, file.path) != null)
+            throw GitHubException(409, "Something named ${file.name} exists there now. Rename or delete it first.")
+        val old = json.parseToJsonElement(
+            call("$r/contents/${encPath(file.path)}?ref=${enc(file.base)}").second
+        ).jsonObject
+        val blob = old["sha"]?.jsonPrimitive?.content
+        val mode = restoreMode(old["type"]?.jsonPrimitive?.content.orEmpty())
+        if (blob == null || mode == null) throw GitHubException(422, "${file.name} can't be restored from Octavia.")
+
+        val head = json.parseToJsonElement(call("$r/git/ref/heads/${encPath(branch)}").second)
+            .jsonObject["object"]!!.jsonObject["sha"]!!.jsonPrimitive.content
+        val tree = json.parseToJsonElement(call("$r/git/commits/$head").second)
+            .jsonObject["tree"]!!.jsonObject["sha"]!!.jsonPrimitive.content
+        val newTree = postSha("$r/git/trees", buildJsonObject {
+            put("base_tree", tree)
+            put("tree", kotlinx.serialization.json.buildJsonArray {
+                add(buildJsonObject { put("path", file.path); put("mode", mode); put("type", "blob"); put("sha", blob) })
+            })
+        })
+        val commit = postSha("$r/git/commits", buildJsonObject {
+            put("message", "Restore ${file.path}")
+            put("tree", newTree)
+            put("parents", kotlinx.serialization.json.buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive(head)) })
+        })
+        try {
+            call("$r/git/refs/heads/${encPath(branch)}", method = "PATCH",
+                body = buildJsonObject { put("sha", commit); put("force", false) }.toString().toRequestBody(jsonType))
+        } catch (e: GitHubException) {
+            // Someone pushed in between: nothing was changed, so trying again is safe.
+            if (e.code == 422) throw GitHubException(422, "The branch changed while restoring. Try again.")
+            throw e
+        }
+    }
+
+    private suspend fun postSha(path: String, body: kotlinx.serialization.json.JsonObject): String =
+        json.parseToJsonElement(
+            call(path, method = "POST", body = body.toString().toRequestBody(jsonType)).second
+        ).jsonObject["sha"]!!.jsonPrimitive.content
+
+    // ---- Repository lifecycle ----
+    suspend fun gitignoreTemplates(): List<String> = get("/gitignore/templates")
+
+    suspend fun createRepo(
+        name: String, description: String, private: Boolean,
+        readme: Boolean, license: String, gitignore: String,
+    ): Repo {
+        val body = buildJsonObject {
+            put("name", name); put("description", description); put("private", private)
+            // Templates need an initial commit to land in.
+            put("auto_init", readme || license.isNotEmpty() || gitignore.isNotEmpty())
+            if (license.isNotEmpty()) put("license_template", license)
+            if (gitignore.isNotEmpty()) put("gitignore_template", gitignore)
+        }.toString().toRequestBody(jsonType)
+        return json.decodeFromString(call("/user/repos", method = "POST", body = body).second)
+    }
+
+    /** Changes only the fields passed (null = leave as is). */
+    suspend fun updateRepo(
+        owner: String, name: String,
+        newName: String? = null, description: String? = null, homepage: String? = null,
+        private: Boolean? = null, archived: Boolean? = null,
+    ): Repo {
+        val body = buildJsonObject {
+            newName?.let { put("name", it) }
+            description?.let { put("description", it) }
+            homepage?.let { put("homepage", it) }
+            private?.let { put("private", it) }
+            archived?.let { put("archived", it) }
+        }.toString().toRequestBody(jsonType)
+        return json.decodeFromString(call("/repos/${enc(owner)}/${enc(name)}", method = "PATCH", body = body).second)
+    }
+
+    suspend fun setTopics(owner: String, name: String, topics: List<String>) {
+        val body = buildJsonObject {
+            put("names", kotlinx.serialization.json.JsonArray(topics.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+        }.toString().toRequestBody(jsonType)
+        call("/repos/${enc(owner)}/${enc(name)}/topics", method = "PUT", body = body)
+    }
+
+    /** Needs a token with the delete_repo permission. */
+    suspend fun deleteRepo(owner: String, name: String) {
+        try {
+            call("/repos/${enc(owner)}/${enc(name)}", method = "DELETE")
+        } catch (e: GitHubException) {
+            if (e.code == 403 || e.code == 404) throw GitHubException(
+                e.code,
+                "Your token isn't allowed to delete repositories. Create a classic token with the delete_repo permission, or delete it on github.com.",
+            )
+            throw e
+        }
     }
 
     // ---- Releases ----
@@ -249,6 +399,64 @@ class GitHub(
         call("/repos/${enc(owner)}/${enc(name)}/releases/assets/$assetId", method = "PATCH", body = body)
     }
 
+    // ---- Branches and commits ----
+    suspend fun branches(owner: String, name: String, page: Int): List<Branch> =
+        get("/repos/${enc(owner)}/${enc(name)}/branches?per_page=$PER_PAGE&page=$page")
+
+    /** Newest first. */
+    suspend fun commits(owner: String, name: String, ref: String, page: Int): List<Commit> =
+        get("/repos/${enc(owner)}/${enc(name)}/commits?sha=${enc(ref)}&per_page=$PER_PAGE&page=$page")
+
+    /** One commit with the files it changed. */
+    suspend fun commit(owner: String, name: String, sha: String): Commit =
+        get("/repos/${enc(owner)}/${enc(name)}/commits/${enc(sha)}")
+
+    // ---- Issues and pull requests (read-only) ----
+    /**
+     * GitHub's issue list mixes in pull requests, which would leave pages half empty, so
+     * issues come from search (issues only, newest activity first) and pull requests from
+     * their own list.
+     */
+    suspend fun issues(owner: String, name: String, pulls: Boolean, open: Boolean, page: Int): List<Issue> {
+        val state = if (open) "open" else "closed"
+        return if (pulls) {
+            get<List<Issue>>("/repos/${enc(owner)}/${enc(name)}/pulls?state=$state&sort=updated&direction=desc&per_page=$PER_PAGE&page=$page")
+                .map { it.copy(pullRequest = PullInfo(mergedAt = it.mergedAt)) }
+        } else {
+            val q = enc("repo:$owner/$name is:issue is:$state")
+            get<IssueSearch>("/search/issues?q=$q&sort=updated&order=desc&per_page=$PER_PAGE&page=$page").items
+        }
+    }
+
+    suspend fun issue(owner: String, name: String, number: Int): Issue =
+        get("/repos/${enc(owner)}/${enc(name)}/issues/$number")
+
+    suspend fun issueComments(owner: String, name: String, number: Int): List<IssueComment> =
+        get("/repos/${enc(owner)}/${enc(name)}/issues/$number/comments?per_page=100")
+
+    /** The whole conversation as one page: the opening post, then each comment. */
+    suspend fun conversationHtml(owner: String, name: String, issue: Issue): String {
+        val comments = if (issue.comments > 0) issueComments(owner, name, issue.number) else emptyList()
+        return renderMarkdown(conversationMarkdown(issue, comments), "$owner/$name")
+    }
+
+    // ---- People ----
+    suspend fun followers(login: String, page: Int): List<Owner> =
+        get("/users/${enc(login)}/followers?per_page=$PER_PAGE&page=$page")
+
+    suspend fun following(login: String, page: Int): List<Owner> =
+        get("/users/${enc(login)}/following?per_page=$PER_PAGE&page=$page")
+
+    suspend fun isFollowing(login: String): Boolean =
+        call("/user/following/${enc(login)}", allow404 = true).first == 204
+
+    suspend fun setFollowing(login: String, follow: Boolean) {
+        call("/user/following/${enc(login)}", method = if (follow) "PUT" else "DELETE")
+    }
+
+    suspend fun forks(owner: String, name: String, page: Int): List<Repo> =
+        get("/repos/${enc(owner)}/${enc(name)}/forks?sort=newest&per_page=$PER_PAGE&page=$page")
+
     // ---- Stars ----
     suspend fun isStarred(owner: String, name: String): Boolean =
         call("/user/starred/${enc(owner)}/${enc(name)}", allow404 = true).first == 204
@@ -294,23 +502,12 @@ class GitHub(
             put("query", query)
             putJsonObject("variables") { put("login", login) }
         }.toString().toRequestBody(jsonType)
-        return parseContributions(json, call("/graphql", method = "POST", body = body).second)
+        val text = call("/graphql", method = "POST", body = body).second
+        return withContext(Dispatchers.Default) { parseContributions(json, text) }
     }
 
-    companion object {
-        private val NO_CACHE: CacheControl = CacheControl.Builder().noCache().build()
-        private const val CACHE_BYTES = 30L * 1024 * 1024
-
-        // OkHttp allows only one Cache per folder, so every client (one per sign-in) shares it.
-        @Volatile private var cache: Cache? = null
-
-        private fun sharedCache(cacheDir: File): Cache =
-            cache ?: synchronized(this) { cache ?: Cache(File(cacheDir, "http"), CACHE_BYTES).also { cache = it } }
-
-        /** Forgets every saved page, so the next account never sees the last one's data offline. */
-        fun clearCache() {
-            runCatching { cache?.evictAll() }
-        }
+    private companion object {
+        val NO_CACHE: CacheControl = CacheControl.Builder().noCache().build()
     }
 }
 
@@ -336,4 +533,17 @@ fun parseContributions(json: Json, text: String): ContributionCalendar {
         }
     }
     return ContributionCalendar(cal["totalContributions"]?.jsonPrimitive?.int ?: 0, weeks)
+}
+
+/** Runs the call without blocking a thread, and cancels it if the screen goes away. */
+private suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
+    cont.invokeOnCancellation { runCatching { cancel() } }
+    enqueue(object : Callback {
+        override fun onResponse(call: Call, response: Response) {
+            if (cont.isActive) cont.resume(response) else response.close()
+        }
+        override fun onFailure(call: Call, e: IOException) {
+            if (cont.isActive) cont.resumeWithException(e)
+        }
+    })
 }

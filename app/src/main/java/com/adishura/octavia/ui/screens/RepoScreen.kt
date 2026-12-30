@@ -1,13 +1,18 @@
 package com.adishura.octavia.ui.screens
 
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
+import com.adishura.octavia.ui.components.PickSourceMenu
+import com.adishura.octavia.ui.components.rememberPickSource
 import androidx.activity.compose.BackHandler
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
 import android.view.DragAndDropPermissions
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
@@ -25,6 +30,10 @@ import com.adishura.octavia.ui.components.rememberPager
 import com.adishura.octavia.ui.components.AutoLoad
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import com.adishura.octavia.ui.upload.UploadSheet
 import com.adishura.octavia.ui.upload.UploadViewModel
 import androidx.compose.foundation.horizontalScroll
@@ -50,7 +59,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -72,6 +80,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.adishura.octavia.R
+import com.adishura.octavia.ui.components.readable
 import com.adishura.octavia.data.ContentItem
 import com.adishura.octavia.data.Repo
 import com.adishura.octavia.ui.components.Avatar
@@ -99,27 +108,41 @@ fun RepoScreen(
     name: String,
     onBack: () -> Unit,
     onUser: (String) -> Unit,
-    onFile: (repo: Repo, item: ContentItem) -> Unit,
+    onFile: (repo: Repo, item: ContentItem, branch: String) -> Unit,
     shared: List<Uri> = emptyList(),
     onSharedDone: () -> Unit = {},
     onRelease: (Long) -> Unit = {},
     onNewRelease: () -> Unit = {},
+    onSettings: () -> Unit = {},
+    onDeletedFiles: () -> Unit = {},
+    onForks: () -> Unit = {},
+    onCommit: (String) -> Unit = {},
+    onIssue: (Int) -> Unit = {},
 ) {
     val gh = LocalGitHub.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var reload by rememberSaveable { mutableIntStateOf(0) }
     // Arriving from "Share to Octavia" opens the Files tab so a folder can be picked.
-    var tab by rememberSaveable { mutableIntStateOf(if (shared.isNotEmpty()) 1 else 0) }
+    val pages = rememberPagerState(initialPage = if (shared.isNotEmpty()) TAB_FILES else TAB_README) { TAB_COUNT }
+    // The tab the user is on; the FABs follow the settled page so they don't flicker mid-swipe.
+    val tab = pages.currentPage
+    fun goTo(t: Int) { scope.launch { pages.animateScrollToPage(t) } }
     var path by rememberSaveable { mutableStateOf("") }
+    // null means the repository's default branch.
+    var pickedBranch by rememberSaveable { mutableStateOf<String?>(null) }
     // Everything on this page reloads together on pull-to-refresh; old content stays until new arrives.
-    val (repo, repoBusy) = rememberLoad("repo", owner, name, reload) { gh.repo(owner, name) }.keepingLast()
-    val (readme, readmeBusy) = rememberLoad("readme", owner, name, reload) { gh.readmeHtml(owner, name) }.keepingLast()
-    val (files, filesBusy) = rememberLoad("files", owner, name, path, reload) { gh.contents(owner, name, path) }.keepingLast()
+    val repoVersion by RepoEvents.version.collectAsState()
+    var menu by remember { mutableStateOf(false) }
+    val (repo, repoBusy) = rememberLoad("repo", owner, name, reload, repoVersion) { gh.repo(owner, name) }.keepingLast()
+    val branch = pickedBranch ?: (repo as? Load.Done)?.value?.defaultBranch
+    // Keyed by the picked branch (null = default branch, which GitHub uses when no ref is sent).
+    val (readme, readmeBusy) = rememberLoad("readme", owner, name, pickedBranch, reload) { gh.readmeHtml(owner, name, pickedBranch) }.keepingLast()
+    val (files, filesBusy) = rememberLoad("files", owner, name, path, pickedBranch, reload, repoVersion) { gh.contents(owner, name, path, pickedBranch) }.keepingLast()
     val releaseVersion by ReleaseEvents.version.collectAsState()
     val releasePager = rememberPager<Release>("releases", owner, name, reload, releaseVersion, key = { it.id }) { gh.releases(owner, name, it) }
     val latestRelease = rememberLoad("latestRelease", owner, name, reload, releaseVersion) { gh.latestReleaseId(owner, name) }
-    val refreshing = repoBusy || (tab == 0 && readmeBusy) || (tab == 1 && filesBusy)
+    val refreshing = repoBusy || (tab == TAB_README && readmeBusy) || (tab == TAB_FILES && filesBusy)
     var starred by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(owner, name, reload) { starred = runCatching { gh.isStarred(owner, name) }.getOrNull() }
     val pull = rememberPullState()
@@ -134,18 +157,17 @@ fun RepoScreen(
     val resolver = context.contentResolver
     fun upload(uris: List<Uri>, perms: DragAndDropPermissions? = null) {
         val r = loaded ?: return run { perms?.release() }
-        uploads.prepare(gh, resolver, r.owner.login, r.name, r.defaultBranch, path, uris, perms)
+        uploads.prepare(gh, resolver, r.owner.login, r.name, branch ?: r.defaultBranch, path, uris, perms)
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) upload(uris)
-    }
+    var pickMenu by remember { mutableStateOf(false) }
+    val picker = rememberPickSource { uris -> upload(uris) }
     LaunchedEffect(uploadState.phase, shared) {
         // Shared files are done once their upload sheet closes.
         if (shared.isNotEmpty() && uploadState.phase == Phase.Hidden && uploaded > 0) onSharedDone()
     }
     var dragOver by remember { mutableStateOf(false) }
     val activity = context.findActivity()
-    val dropTarget = remember(loaded, path, canUpload) {
+    val dropTarget = remember(loaded, path, canUpload, branch) {
         object : DragAndDropTarget {
             override fun onDrop(event: DragAndDropEvent): Boolean {
                 dragOver = false
@@ -155,7 +177,7 @@ fun RepoScreen(
                 val clip = e.clipData
                 val uris = clip?.let { c -> (0 until c.itemCount).mapNotNull { c.getItemAt(it).uri } }.orEmpty()
                 if (uris.isEmpty()) { perms?.release(); return false }
-                tab = 1
+                goTo(TAB_FILES)
                 upload(uris, perms)
                 return true
             }
@@ -184,8 +206,30 @@ fun RepoScreen(
                             else Icon(painterResource(R.drawable.ic_star_outline), "Star")
                         }
                     }
-                    IconButton(onClick = { openUrl(context, "https://github.com/$owner/$name") }) {
-                        Icon(painterResource(R.drawable.ic_open_in_new), "Open on GitHub")
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Open on GitHub") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_open_in_new), null) },
+                            onClick = { menu = false; openUrl(context, "https://github.com/$owner/$name") },
+                        )
+                        (repo as? Load.Done)?.value?.let { r ->
+                            DropdownMenuItem(
+                                text = { Text(if (r.forks > 0) "Forks (${r.forks})" else "Forks") },
+                                leadingIcon = { Icon(com.adishura.octavia.ui.components.OctaviaIcons.Fork, null) },
+                                onClick = { menu = false; onForks() },
+                            )
+                        }
+                        if (canUpload) DropdownMenuItem(
+                            text = { Text("Deleted files") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_restore), null) },
+                            onClick = { menu = false; onDeletedFiles() },
+                        )
+                        if ((repo as? Load.Done)?.value?.permissions?.admin == true) DropdownMenuItem(
+                            text = { Text("Settings") },
+                            leadingIcon = { Icon(Icons.Filled.Settings, null) },
+                            onClick = { menu = false; onSettings() },
+                        )
                     }
                 },
             )
@@ -200,35 +244,54 @@ fun RepoScreen(
                 .padding(pad)
                 .dragAndDropTarget(shouldStartDragAndDrop = { true }, target = dropTarget),
         ) {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().readable()) {
                 LoadView(repo, { reload++ }) { r ->
                     // The header scrolls (by zero) so a pull on it also reaches the refresh box.
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         RepoHeader(r, onUser)
                     }
-                    PrimaryTabRow(selectedTabIndex = tab) {
-                        Tab(tab == 0, { tab = 0 }, text = { Text("README") })
-                        Tab(tab == 1, { tab = 1 }, text = { Text("Files") })
-                        Tab(tab == 2, { tab = 2 }, text = { Text("Releases") })
-                    }
-                    if (tab == 0) ReadmeTab(r, readme, pull)
-                    else if (tab == 2) {
-                        val rs by releasePager.state.collectAsState()
-                        val list = rememberLazyListState()
-                        AutoLoad(list, releasePager)
-                        LazyColumn(Modifier.fillMaxSize(), state = list) {
-                            releaseItems(rs, releasePager, (latestRelease as? Load.Done)?.value) { onRelease(it.id) }
-                            item { Spacer(Modifier.size(88.dp)) }
+                    val b = branch ?: r.defaultBranch
+                    // Five equal tabs when they fit (most phones and panels); scrolling tabs on narrow screens.
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val tabs: @Composable () -> Unit = {
+                            TAB_TITLES.forEachIndexed { i, title -> Tab(tab == i, { goTo(i) }, text = { Text(title, maxLines = 1) }) }
                         }
+                        if (maxWidth >= 400.dp) PrimaryTabRow(selectedTabIndex = tab) { tabs() }
+                        else PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) { tabs() }
                     }
-                    else {
-                        if (shared.isNotEmpty() && canUpload) ShareBanner(shared.size)
-                        if (shared.isNotEmpty() && loaded != null && !canUpload) ShareBanner(-1)
-                        FilesTab(r, files, path, { path = it }, { reload++ }) { onFile(r, it) }
+                    // Swipe between tabs, or tap them. Neighbouring tabs stay ready so a swipe is smooth.
+                    val saved = rememberSaveableStateHolder()
+                    HorizontalPager(
+                        state = pages,
+                        beyondViewportPageCount = 1,
+                        key = { it },
+                        modifier = Modifier.fillMaxSize(),
+                    ) { page ->
+                        saved.SaveableStateProvider(page) {
+                            when (page) {
+                                TAB_README -> ReadmeTab(r, b, readme, pull)
+                                TAB_FILES -> Column(Modifier.fillMaxSize()) {
+                                    if (shared.isNotEmpty() && canUpload) ShareBanner(shared.size)
+                                    if (shared.isNotEmpty() && loaded != null && !canUpload) ShareBanner(-1)
+                                    FilesTab(r, b, { pickedBranch = it; path = "" }, files, path, { path = it }, { reload++ }) { onFile(r, it, b) }
+                                }
+                                TAB_COMMITS -> CommitsTab(r, b, reload, { pickedBranch = it; path = "" }) { onCommit(it.sha) }
+                                TAB_ISSUES -> IssuesTab(r, reload) { onIssue(it.number) }
+                                else -> {
+                                    val rs by releasePager.state.collectAsState()
+                                    val list = rememberLazyListState()
+                                    AutoLoad(list, releasePager)
+                                    LazyColumn(Modifier.fillMaxSize(), state = list) {
+                                        releaseItems(rs, releasePager, (latestRelease as? Load.Done)?.value) { onRelease(it.id) }
+                                        item { Spacer(Modifier.size(88.dp)) }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
-            if (tab == 2 && canUpload) {
+            if (pages.settledPage == TAB_RELEASES && canUpload) {
                 ExtendedFloatingActionButton(
                     onClick = onNewRelease,
                     icon = { Icon(Icons.Filled.Add, null) },
@@ -236,13 +299,15 @@ fun RepoScreen(
                     modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
                 )
             }
-            if (tab == 1 && canUpload && uploadState.phase == Phase.Hidden) {
-                ExtendedFloatingActionButton(
-                    onClick = { if (shared.isNotEmpty()) upload(shared) else picker.launch(arrayOf("*/*")) },
-                    icon = { Icon(painterResource(R.drawable.ic_upload), null) },
-                    text = { Text(if (shared.isNotEmpty()) "Upload here" else "Upload") },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                )
+            if (pages.settledPage == TAB_FILES && canUpload && uploadState.phase == Phase.Hidden) {
+                Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+                    ExtendedFloatingActionButton(
+                        onClick = { if (shared.isNotEmpty()) upload(shared) else pickMenu = true },
+                        icon = { Icon(painterResource(R.drawable.ic_upload), null) },
+                        text = { Text(if (shared.isNotEmpty()) "Upload here" else "Upload") },
+                    )
+                    PickSourceMenu(pickMenu, { pickMenu = false }, picker)
+                }
             }
             if (dragOver) DropOverlay(path)
         }
@@ -327,8 +392,16 @@ private fun RepoHeader(repo: Repo, onUser: (String) -> Unit) {
     }
 }
 
+private const val TAB_README = 0
+private const val TAB_FILES = 1
+private const val TAB_COMMITS = 2
+private const val TAB_ISSUES = 3
+private const val TAB_RELEASES = 4
+private const val TAB_COUNT = 5
+private val TAB_TITLES = listOf("README", "Files", "Commits", "Issues", "Releases")
+
 @Composable
-private fun ReadmeTab(repo: Repo, html: Load<String?>, pull: PullState) {
+private fun ReadmeTab(repo: Repo, branch: String, html: Load<String?>, pull: PullState) {
     LoadView(html) {
         if (it == null) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -336,7 +409,7 @@ private fun ReadmeTab(repo: Repo, html: Load<String?>, pull: PullState) {
             }
         } else HtmlView(
             it,
-            baseUrl = "https://raw.githubusercontent.com/${repo.fullName}/${repo.defaultBranch}/",
+            baseUrl = "https://raw.githubusercontent.com/${repo.fullName}/$branch/",
             modifier = Modifier.fillMaxSize(),
             pull = pull,
         )
@@ -346,6 +419,8 @@ private fun ReadmeTab(repo: Repo, html: Load<String?>, pull: PullState) {
 @Composable
 private fun FilesTab(
     repo: Repo,
+    branch: String,
+    onBranch: (String) -> Unit,
     items: Load<List<ContentItem>>,
     path: String,
     setPath: (String) -> Unit,
@@ -355,11 +430,12 @@ private fun FilesTab(
     BackHandler(enabled = path.isNotEmpty()) { setPath(path.substringBeforeLast('/', "")) }
 
     Column(Modifier.fillMaxSize()) {
-        // Breadcrumb
+        // Branch, then the folder path
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            BranchChip(repo, branch, onBranch)
             TextButton(onClick = { setPath("") }) { Text(repo.name) }
             val parts = path.split('/').filter { it.isNotEmpty() }
             parts.forEachIndexed { i, part ->

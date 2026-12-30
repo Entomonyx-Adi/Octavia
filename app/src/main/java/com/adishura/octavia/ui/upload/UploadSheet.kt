@@ -1,5 +1,6 @@
 package com.adishura.octavia.ui.upload
 
+import com.adishura.octavia.data.MAX_COMMIT_MESSAGE
 import android.content.ContentResolver
 import android.net.Uri
 import android.view.DragAndDropPermissions
@@ -163,7 +164,7 @@ class UploadViewModel : ViewModel() {
         }
     }
 
-    fun setMessage(m: String) = _state.update { it.copy(message = m.take(200)) }
+    fun setMessage(m: String) = _state.update { it.copy(message = m.take(MAX_COMMIT_MESSAGE)) }
 
     fun start(gh: GitHub, resolver: ContentResolver) {
         val s = _state.value

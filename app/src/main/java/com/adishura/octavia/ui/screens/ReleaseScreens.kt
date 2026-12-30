@@ -1,5 +1,11 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.data.MAX_IMPORTED_TITLE
+import com.adishura.octavia.data.MAX_TITLE
+import com.adishura.octavia.data.MAX_REF
+import com.adishura.octavia.data.MAX_NOTES
+import com.adishura.octavia.ui.components.PickSourceMenu
+import com.adishura.octavia.ui.components.rememberPickSource
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -67,11 +72,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.adishura.octavia.R
+import com.adishura.octavia.ui.components.readable
 import com.adishura.octavia.data.Asset
-import com.adishura.octavia.data.MAX_IMPORTED_TITLE
-import com.adishura.octavia.data.MAX_NOTES
-import com.adishura.octavia.data.MAX_REF
-import com.adishura.octavia.data.MAX_TITLE
 import com.adishura.octavia.data.Release
 import com.adishura.octavia.data.friendly
 import com.adishura.octavia.data.tagProblem
@@ -169,7 +171,8 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
     val uploaded by uploads.uploadedCount.collectAsState()
     LaunchedEffect(uploaded) { if (uploaded > 0) reload++ }
     val r = (release as? Load.Done)?.value
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    var pickMenu by remember { mutableStateOf(false) }
+    val picker = rememberPickSource { uris ->
         if (uris.isNotEmpty() && r != null) {
             uploads.prepare(
                 gh, context.contentResolver,
@@ -214,7 +217,7 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
     ) { pad ->
         PullRefreshBox(refreshing = busy || working, onRefresh = { reload++ }, state = pull, modifier = Modifier.fillMaxSize().padding(pad)) {
             LoadView(release, { reload++ }) { rel ->
-                Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().readable()) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Badges(rel, false) }
                         Spacer(Modifier.size(6.dp))
@@ -256,12 +259,14 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
                 }
             }
             if (tab == 1 && canWrite && r != null && uploadState.phase == Phase.Hidden) {
-                ExtendedFloatingActionButton(
-                    onClick = { picker.launch(arrayOf("*/*")) },
-                    icon = { Icon(painterResource(R.drawable.ic_upload), null) },
-                    text = { Text("Attach files") },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                )
+                Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+                    ExtendedFloatingActionButton(
+                        onClick = { pickMenu = true },
+                        icon = { Icon(painterResource(R.drawable.ic_upload), null) },
+                        text = { Text("Attach files") },
+                    )
+                    PickSourceMenu(pickMenu, { pickMenu = false }, picker)
+                }
             }
         }
     }
@@ -445,13 +450,13 @@ fun ReleaseEditScreen(
             return@Scaffold
         }
         Column(
-            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).readable().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = tag, onValueChange = { tag = it.take(MAX_REF); tagTouched = true },
-                    label = { Text("Tag") }, placeholder = { Text("RC-VII") }, singleLine = true,
+                    label = { Text("Tag") }, placeholder = { Text("RC-VI") }, singleLine = true,
                     isError = tagTouched && tagError != null,
                     supportingText = { if (tagTouched && tagError != null) Text(tagError) },
                     modifier = Modifier.weight(1f),
@@ -463,7 +468,7 @@ fun ReleaseEditScreen(
             }
             OutlinedTextField(
                 value = title, onValueChange = { title = it.take(MAX_TITLE) },
-                label = { Text("Title") }, placeholder = { Text("Octavia RC VII · Name") }, singleLine = true,
+                label = { Text("Title") }, placeholder = { Text("Octavia RC VI · Name") }, singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
@@ -478,7 +483,7 @@ fun ReleaseEditScreen(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(end = 16.dp)) {
                     Text("Pre-release", style = MaterialTheme.typography.bodyLarge)
                     Text("Marks it as not ready for everyone", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

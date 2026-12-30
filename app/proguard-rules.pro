@@ -1,22 +1,38 @@
-# R8 rules for Octavia release builds.
+# Octavia R8 rules. Libraries (OkHttp, Coil, kotlinx.serialization, AndroidX) ship their own.
 
-# Keep line numbers so crash reports (CrashLog) still point to the right place.
--keepattributes SourceFile,LineNumberTable
+# GitHub data models are read from JSON by generated serializers: keep them whole.
+-keep class com.adishura.octavia.data.** { *; }
+-keepclassmembers class com.adishura.octavia.data.** { *** Companion; }
+-keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod
+
+# Readable crash reports: keep line numbers, hide original file names.
+-keepattributes SourceFile, LineNumberTable
 -renamesourcefileattribute SourceFile
-
-# kotlinx.serialization: keep the GitHub API models and their generated serializers.
--keepattributes *Annotation*, InnerClasses, Signature
--dontnote kotlinx.serialization.**
--keep,includedescriptorclasses class com.adishura.octavia.data.**$$serializer { *; }
--keepclassmembers class com.adishura.octavia.data.** {
-    *** Companion;
-    kotlinx.serialization.KSerializer serializer(...);
-}
--keepclasseswithmembers class com.adishura.octavia.data.** {
-    kotlinx.serialization.KSerializer serializer(...);
-}
 
 # OkHttp optional platform classes that aren't on Android.
 -dontwarn org.bouncycastle.**
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
+
+# ---- Optimisation ----
+# Let R8 inline and merge across classes, and pack renamed classes together.
+-allowaccessmodification
+-repackageclasses
+# Several optimisation passes: more dead code found, smaller and faster.
+-optimizationpasses 5
+
+# Debug and verbose logs are removed from release builds entirely.
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}
+
+# Kotlin null checks on parameters are only useful while developing.
+-assumenosideeffects class kotlin.jvm.internal.Intrinsics {
+    public static void checkParameterIsNotNull(...);
+    public static void checkNotNullParameter(...);
+    public static void checkExpressionValueIsNotNull(...);
+    public static void checkNotNullExpressionValue(...);
+    public static void checkReturnedValueIsNotNull(...);
+    public static void checkFieldIsNotNull(...);
+}

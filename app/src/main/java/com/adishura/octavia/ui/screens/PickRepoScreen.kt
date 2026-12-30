@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.adishura.octavia.ui.components.readable
 import com.adishura.octavia.data.Repo
 import com.adishura.octavia.ui.components.AutoLoad
 import com.adishura.octavia.ui.components.LocalGitHub
@@ -56,7 +57,7 @@ fun PickRepoScreen(count: Int, onPick: (Repo) -> Unit, onCancel: () -> Unit) {
             )
         },
     ) { pad ->
-        LazyColumn(Modifier.fillMaxSize().padding(pad), state = list) {
+        LazyColumn(Modifier.fillMaxSize().padding(pad).readable(), state = list) {
             item(key = "__filter") {
                 OutlinedTextField(
                     value = filter,
