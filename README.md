@@ -14,6 +14,7 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#what-it-can-do">Features</a> ·
   <a href="#install">Install</a> ·
+  <a href="#sign-in">Sign In</a> ·
   <a href="#credits">Credits</a>
 </p>
 
@@ -72,8 +73,7 @@ It was built from scratch in Kotlin with stability first: it keeps working offli
 
 1. Download `Octavia.apk` from [Releases](https://github.com/Entomonyx-Adi/Octavia/releases/latest).
 2. Open it on your phone and tap **Install**. If asked, allow installing apps from this source.
-3. In Octavia, tap **Create a token on GitHub**. The right permissions are already ticked; scroll down and tap **Generate token**.
-4. Copy the token, paste it into Octavia and tap **Sign in**.
+3. Sign in, as shown in [Sign In](#sign-in) below.
 
 **Works on:** Android 8 or newer. On Android 12 and newer the app takes its colours from your wallpaper. Themed icons need Android 13 and a launcher that supports them.
 
@@ -180,6 +180,38 @@ Each release has `SHA256SUMS.txt` and `SHA1SUMS.txt`. Compare them with:
 sha256sum Octavia.apk
 sha1sum Octavia.apk
 ```
+
+</details>
+
+---
+
+## Sign In
+
+Your GitHub password is never typed into Octavia. There are two ways in:
+
+**Sign in with GitHub** (shown when this copy of Octavia is set up for it)
+
+1. Tap **Sign in with GitHub**. Octavia shows a short code, such as `WDJB-MJHT`, and copies it for you.
+2. Tap **Open GitHub**. Sign in to GitHub in your browser if it asks.
+3. Paste the code, tap **Continue**, then **Authorize Octavia**.
+4. Go back to Octavia. It signs you in by itself within a few seconds.
+
+**With a personal access token** (always available; if the GitHub button is shown, tap **Use a personal access token instead**)
+
+1. Tap **Create a token on GitHub**. GitHub opens with the right permissions already ticked: `repo`, `notifications` and `read:user`.
+2. Choose an **Expiration** (for example 90 days), scroll down and tap **Generate token**.
+3. Copy the token (it starts with `ghp_`), paste it into Octavia and tap **Sign in with token**.
+
+<details>
+<summary><b>Extra permissions, safety and signing out</b></summary>
+
+| Topic | Details |
+|:--|:--|
+| Extra permissions | For a token, also tick `user:follow` to follow people, `delete_repo` to delete repositories, and `workflow` to upload files into `.github/workflows`. Sign in with GitHub asks for these by itself. |
+| Where the token lives | Encrypted on your phone with a key in the Android Keystore, and sent only to GitHub |
+| Signing out | **Settings → Account → Sign out** removes the token from the phone |
+| Revoking access | On GitHub: **Settings → Applications** (Sign in with GitHub) or **Settings → Developer settings → Personal access tokens** (token) |
+| "Your session expired" | The token expired or was revoked. Sign in again |
 
 </details>
 
