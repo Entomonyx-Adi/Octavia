@@ -25,7 +25,7 @@
 
 Octavia is a GitHub app for Android. You can see your profile and contribution chart, browse your repositories, read code and READMEs, keep up with notifications and search GitHub, all in a clean Material You design that takes its colours from your wallpaper.
 
-It was built from scratch in Kotlin with stability first: it keeps working offline, explains errors in plain words, and saves a report you can share if anything ever goes wrong. Its name and icon come from the octopus: its face is a terminal prompt, and its tentacles end in git commits.
+It was built from scratch in Kotlin with stability first: it keeps working offline, explains errors in plain words, and saves a report you can share if anything ever goes wrong. Its name and icon come from the octopus: a single tentacle that forks like a git branch, with its suckers as the commits.
 
 ---
 
@@ -199,7 +199,7 @@ You need Java 17 and the Android SDK (API 35). Then run:
 - Kotlin · Jetpack Compose · Material 3 · Navigation Compose · OkHttp · kotlinx.serialization · Coil
 - GitHub REST API for everything else; GraphQL for the contribution chart.
 - Every push is tested, linted and built by GitHub Actions. Pushing an `RC-*` tag publishes a release with the APK, `SHA256SUMS.txt` and `SHA1SUMS.txt`.
-- The README graphics are drawn by `tools/readme_art.py`, the icon by `tools/terminal_octopus.py`.
+- The README graphics are drawn by `tools/readme_art.py`, the icon by `tools/make_icon.py`.
 
 | Folder | Contents |
 |:--|:--|
