@@ -35,12 +35,18 @@ I = {
 def ic(name, size=20, color="currentColor"):
     return f'<svg width="{size}" height="{size}" viewBox="0 0 24 24"><path fill="{color}" d="{I[name]}"/></svg>'
 
-# Octavia logo (icon A) from the concepts file
-import os
-body = open(os.path.join(os.path.dirname(__file__), "octavia_logo.svgfrag")).read()
+# Octavia's icon, drawn from the app's own vector drawables (tools/make_icon.py makes them).
+import os, re as _re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from vector_svg import conv
+_dr = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', 'src', 'main', 'res', 'drawable')
+_defs, _body = conv([os.path.join(_dr, 'ic_launcher_background.xml'), os.path.join(_dr, 'ic_launcher_foreground.xml')])
+_n = [0]
 def logo(size, color=None):
-    # The kraken icon on its light background, as it appears on the home screen.
-    return f'<svg width="{size}" height="{size}" viewBox="0 0 108 108"><circle cx="54" cy="54" r="54" fill="#000000"/>{body}</svg>'
+    # The tentacle icon on its indigo tile, as it appears on the home screen. Ids are made unique per use.
+    _n[0] += 1; p = f"i{_n[0]}"
+    d = _re.sub(r'id="g(\d+)"', rf'id="{p}g\1"', _defs); b = _re.sub(r'url\(#g(\d+)\)', rf'url(#{p}g\1)', _body)
+    return f'<svg width="{size}" height="{size}" viewBox="18 18 72 72"><defs>{d}</defs>{b}</svg>'
 
 ACC = "#AAB6FF"      # accent (indigo, dynamic-colour style)
 ACC2 = "#7C8CFF"
@@ -154,7 +160,7 @@ def home_screen(partial=None):
       <div class="content">
         <div style="display:flex;align-items:center;gap:14px;padding:0 20px">
           <div class="av" style="width:62px;height:62px"></div>
-          <div><div style="font-size:20px;font-weight:500">Adishura</div><div class="muted" style="font-size:12.5px">@Adishura-05</div></div></div>
+          <div><div style="font-size:20px;font-weight:500">Aditya Sai Prasad</div><div class="muted" style="font-size:12.5px">@Leonidas-Adi</div></div></div>
         <div style="font-size:12.5px;padding:10px 20px 0;line-height:1.45">Biology teacher building classroom simulations.</div>
         <div style="display:flex;gap:16px;padding:10px 20px 8px;font-size:12.5px">
           <span><b style="font-size:14px">128</b> <span class="muted">followers</span></span>
@@ -162,7 +168,7 @@ def home_screen(partial=None):
           <span><b style="font-size:14px">36</b> <span class="muted">repos</span></span></div>
         {chart_card(partial)}
         <div style="font-size:15px;font-weight:500;padding:12px 20px 2px">Recently updated</div>
-        {repo_card("Adishura-05","Octavia","A Material You client for GitHub.","Kotlin","#A97BFF","24","3","2h ago")}
+        {repo_card("Leonidas-Adi","Octavia","A Material You client for GitHub.","Kotlin","#A97BFF","24","3","2h ago")}
       </div>
       {navbar(0)}''')
 
@@ -177,7 +183,7 @@ def repo_screen():
       <div class="topbar"><div class="iconbtn">{ic("back",22)}</div><span style="flex:1;font-size:19px;padding-left:6px">F3Nyx</span>
         <div class="iconbtn" style="color:{ACC}">{ic("star",22)}</div><div class="iconbtn">{ic("open",20)}</div></div>
       <div style="padding:6px 18px 0">
-        <div style="display:flex;align-items:center;gap:8px"><div class="av" style="width:20px;height:20px"></div><span style="font-size:12.5px;font-weight:600;color:{ACC}">Adishura-05</span></div>
+        <div style="display:flex;align-items:center;gap:8px"><div class="av" style="width:20px;height:20px"></div><span style="font-size:12.5px;font-weight:600;color:{ACC}">Leonidas-Adi</span></div>
         <div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span style="font-size:23px">F3Nyx</span><span class="tag">Public</span></div>
         <div class="muted" style="font-size:12px;margin-top:4px;line-height:1.4">Simple, private file sharing for Android, built on croc.</div>
         <div style="display:flex;gap:6px;margin-top:8px"><span class="chip">GPL-3.0</span><span class="chip">android</span><span class="chip">croc</span><span class="chip">kotlin</span></div>
@@ -217,7 +223,7 @@ banner = page(f'''<div class="grid-bg"></div>
     <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:38px;width:760px">
       {"".join(f'<div style="display:flex;align-items:center;gap:10px;padding:13px 22px;border-radius:30px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);font-size:21px">{ic(i,22,ACC)}{t}</div>' for i,t in [("palette","Material You"),("grid","Live chart"),("upload","Upload files"),("tag","Releases"),("cloud_off","Offline mode")])}
     </div></div>
-  <div class="mono" style="position:absolute;left:96px;bottom:54px;letter-spacing:5px;font-size:17px;color:#8E8EA0">RC XII · CURRENT · OPEN SOURCE · APACHE 2.0</div>
+  <div class="mono" style="position:absolute;left:96px;bottom:54px;letter-spacing:5px;font-size:17px;color:#8E8EA0">RC XIV · INK · OPEN SOURCE · APACHE 2.0</div>
   <div style="position:absolute;right:300px;top:96px;transform:scale(.92);transform-origin:top right;opacity:.96">{repo_screen()}</div>
   <div style="position:absolute;right:40px;top:150px;transform:scale(.92);transform-origin:top right">{home_screen()}</div>
 ''', 1774, 886)
@@ -251,13 +257,13 @@ feats = [
  ("tag", "Releases", "Draft, attach APKs, publish"),
  ("bug", "Crash reports", "Saved and ready to share"),
  ("lock", "Encrypted token", "Kept safe by Android Keystore"),
- ("touch", "Light and dark icon", "Black or white with your theme"),
+ ("touch", "Themed icon", "Follows your wallpaper on Android 13+"),
 ]
 cards = "".join(f'''<div style="display:flex;align-items:center;gap:22px;padding:26px 26px;border-radius:24px;background:rgba(27,27,34,.92);border:1px solid #2A2A33">
    <div style="width:76px;height:76px;border-radius:50%;background:rgba(124,140,255,.12);border:1px solid rgba(170,182,255,.28);display:flex;align-items:center;justify-content:center;flex:none">{ic(i,34,ACC)}</div>
    <div><div style="font-size:31px;font-weight:600;letter-spacing:-.3px">{t}</div><div style="font-size:24px;color:#9E9DAB;white-space:nowrap;margin-top:6px">{s}</div></div></div>''' for i, t, s in feats)
 features = page(f'''<div style="padding:66px 48px 0">
-   <div class="mono" style="text-align:center;color:{ACC};letter-spacing:8px;font-size:21px">OCTAVIA · CURRENT</div>
+   <div class="mono" style="text-align:center;color:{ACC};letter-spacing:8px;font-size:21px">OCTAVIA · INK</div>
    <div style="text-align:center;font-size:62px;font-weight:700;margin:18px 0 48px;letter-spacing:-1px">What it can do</div>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">{cards}</div></div>''', 1200, 1300)
 

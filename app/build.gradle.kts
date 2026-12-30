@@ -13,12 +13,12 @@ android {
         applicationId = "com.adishura.octavia"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
+        versionCode = 16
         // Tests only: -PapiBase=http://10.0.2.2:8080 points the app at a local fake GitHub.
         val apiBase = (project.findProperty("apiBase") as String?) ?: "https://api.github.com"
         buildConfigField("String", "API_BASE", "\"$apiBase\"")
         manifestPlaceholders["cleartext"] = (apiBase.startsWith("http://")).toString()
-        versionName = "RC XIII"
+        versionName = "RC XIV"
         // Only English is shown, so drop the other languages bundled by libraries.
         resourceConfigurations += "en"
     }

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Leonidas-Adi/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20XIII-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC XIII"></a>
+  <a href="https://github.com/Leonidas-Adi/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20XIV-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC XIV"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-AAB6FF?style=flat-square&labelColor=1B1B1F&logo=android&logoColor=white" alt="Android 8.0 or newer">
   <img src="https://img.shields.io/badge/Material-You-C59BFF?style=flat-square&labelColor=1B1B1F&logo=materialdesign&logoColor=white" alt="Material You">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-A0A0A8?style=flat-square&labelColor=1B1B1F" alt="Apache 2.0 licence"></a>
@@ -269,6 +269,7 @@ Keep a private backup of the keystore and its password: without them, existing i
 
 | Release | Title | Date |
 |:--|:--|:--|
+| RC XIV | Ink | 30 Dec 2026 |
 | RC XIII | Tide | 30 Dec 2026 |
 | RC XII | Current | 29 Dec 2026 |
 | RC XI | Reef | 29 Dec 2026 |

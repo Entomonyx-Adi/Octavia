@@ -1,6 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
+  <a href="#rc-xiv--ink">RC XIV</a> ·
   <a href="#rc-xiii--tide">RC XIII</a> ·
   <a href="#rc-xii--current">RC XII</a> ·
   <a href="#rc-xi--reef">RC XI</a> ·
@@ -20,6 +21,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
+| RC XIV | Ink | 30 Dec 2026 | New tentacle icon |
 | RC XIII | Tide | 30 Dec 2026 | Fingerprint or face lock, spacing, clearer connection errors |
 | RC XII | Current | 29 Dec 2026 | Commits, branches, issues and pull requests, swipeable tabs |
 | RC XI | Reef | 29 Dec 2026 | Followers, following, forks, gallery picker, cover photo |
@@ -33,6 +35,16 @@
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
+
+## RC XIV · Ink
+
+*30 December 2026*
+
+**Changed**
+- **New icon: a branching tentacle.** One tentacle rises and forks like a git branch; its suckers are the commits and a ring marks the fork. It is shaded in flat bands from deep indigo to pale lavender, on a deep indigo tile, in the same family as Glacia's iceberg.
+- **Everywhere at once**: home screen (round and rounded-square shapes), splash screen, sign-in screen, the navigation rail on panels and Settings → About.
+- **Themed icons**: on Android 13 and newer, a single-colour version that fades from the base to the tips, with the same suckers and fork ring.
+- **README graphics** use the new icon and the current name and username.
 
 ## RC XIII · Tide
 
