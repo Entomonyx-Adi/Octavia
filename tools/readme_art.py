@@ -160,7 +160,7 @@ def home_screen(partial=None):
       <div class="content">
         <div style="display:flex;align-items:center;gap:14px;padding:0 20px">
           <div class="av" style="width:62px;height:62px"></div>
-          <div><div style="font-size:20px;font-weight:500">Aditya Sai Prasad</div><div class="muted" style="font-size:12.5px">@Leonidas-Adi</div></div></div>
+          <div><div style="font-size:20px;font-weight:500">Aditya Sai Prasad</div><div class="muted" style="font-size:12.5px">@Entomonyx-Adi</div></div></div>
         <div style="font-size:12.5px;padding:10px 20px 0;line-height:1.45">Biology teacher building classroom simulations.</div>
         <div style="display:flex;gap:16px;padding:10px 20px 8px;font-size:12.5px">
           <span><b style="font-size:14px">128</b> <span class="muted">followers</span></span>
@@ -168,7 +168,7 @@ def home_screen(partial=None):
           <span><b style="font-size:14px">36</b> <span class="muted">repos</span></span></div>
         {chart_card(partial)}
         <div style="font-size:15px;font-weight:500;padding:12px 20px 2px">Recently updated</div>
-        {repo_card("Leonidas-Adi","Octavia","A Material You client for GitHub.","Kotlin","#A97BFF","24","3","2h ago")}
+        {repo_card("Entomonyx-Adi","Octavia","A Material You client for GitHub.","Kotlin","#A97BFF","24","3","2h ago")}
       </div>
       {navbar(0)}''')
 
@@ -183,7 +183,7 @@ def repo_screen():
       <div class="topbar"><div class="iconbtn">{ic("back",22)}</div><span style="flex:1;font-size:19px;padding-left:6px">F3Nyx</span>
         <div class="iconbtn" style="color:{ACC}">{ic("star",22)}</div><div class="iconbtn">{ic("open",20)}</div></div>
       <div style="padding:6px 18px 0">
-        <div style="display:flex;align-items:center;gap:8px"><div class="av" style="width:20px;height:20px"></div><span style="font-size:12.5px;font-weight:600;color:{ACC}">Leonidas-Adi</span></div>
+        <div style="display:flex;align-items:center;gap:8px"><div class="av" style="width:20px;height:20px"></div><span style="font-size:12.5px;font-weight:600;color:{ACC}">Entomonyx-Adi</span></div>
         <div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span style="font-size:23px">F3Nyx</span><span class="tag">Public</span></div>
         <div class="muted" style="font-size:12px;margin-top:4px;line-height:1.4">Simple, private file sharing for Android, built on croc.</div>
         <div style="display:flex;gap:6px;margin-top:8px"><span class="chip">GPL-3.0</span><span class="chip">android</span><span class="chip">croc</span><span class="chip">kotlin</span></div>
