@@ -45,6 +45,7 @@ fun httpErrorMessage(
 /** Message for any exception thrown while loading. */
 fun friendly(e: Throwable): String = when (e) {
     is GitHubException -> e.message ?: "HTTP ${e.code}"
+    is DeviceLoginException -> e.message!!
     is OfflineException -> e.message!!
     is UnknownHostException -> "Couldn't reach GitHub. Check your internet connection."
     is java.net.ConnectException, is java.net.NoRouteToHostException -> "Couldn't reach GitHub. Check your internet connection."

@@ -290,4 +290,27 @@ class OctaviaTest {
     @Test fun biometricIsALockMode() {
         assertTrue(LockMode.entries.contains(LockMode.BIOMETRIC))
     }
+
+    @Test fun deviceCodeParses() {
+        val c = Json { ignoreUnknownKeys = true }.decodeFromString<DeviceCode>(
+            """{"device_code":"3584d83530557fdd1f46af8289938c8ef79f9dc5","user_code":"WDJB-MJHT","verification_uri":"https://github.com/login/device","expires_in":900,"interval":5}""")
+        assertEquals("WDJB-MJHT", c.userCode); assertEquals(900, c.expiresIn); assertEquals(5, c.interval)
+    }
+
+    @Test fun deviceFlowSteps() {
+        assertEquals(DeviceLogin.Step.Done("gho_abc"), DeviceLogin.nextStep(DeviceToken(accessToken = "gho_abc"), 5))
+        assertEquals(DeviceLogin.Step.Wait(5), DeviceLogin.nextStep(DeviceToken(error = "authorization_pending"), 5))
+        assertEquals(DeviceLogin.Step.Wait(10), DeviceLogin.nextStep(DeviceToken(error = "slow_down"), 5))
+        assertEquals(DeviceLogin.Step.Wait(15), DeviceLogin.nextStep(DeviceToken(error = "slow_down", interval = 15), 5))
+        assertTrue((DeviceLogin.nextStep(DeviceToken(error = "access_denied"), 5) as DeviceLogin.Step.Fail).message.contains("cancelled"))
+        assertTrue((DeviceLogin.nextStep(DeviceToken(error = "expired_token"), 5) as DeviceLogin.Step.Fail).message.contains("expired"))
+        assertTrue((DeviceLogin.nextStep(DeviceToken(error = "device_flow_disabled"), 5) as DeviceLogin.Step.Fail).message.contains("personal access token"))
+    }
+
+    @Test fun deviceFlowOnlyOpensGitHub() {
+        assertEquals("https://github.com/login/device", DeviceLogin.safePage("https://github.com/login/device"))
+        assertEquals(DeviceLogin.DEVICE_PAGE, DeviceLogin.safePage("https://evil.example/login/device"))
+        assertEquals(DeviceLogin.DEVICE_PAGE, DeviceLogin.safePage("http://github.com/login/device"))
+        assertEquals(DeviceLogin.DEVICE_PAGE, DeviceLogin.safePage("javascript:alert(1)"))
+    }
 }

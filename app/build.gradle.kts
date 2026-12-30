@@ -17,7 +17,14 @@ android {
         // Tests only: -PapiBase=http://10.0.2.2:8080 points the app at a local fake GitHub.
         val apiBase = (project.findProperty("apiBase") as String?) ?: "https://api.github.com"
         buildConfigField("String", "API_BASE", "\"$apiBase\"")
-        manifestPlaceholders["cleartext"] = (apiBase.startsWith("http://")).toString()
+        // "Sign in with GitHub" (device flow) needs the Client ID of Octavia's GitHub OAuth App.
+        // It is public by design (no secret ships in the app). Without it, only token sign-in shows.
+        val clientId = (project.findProperty("githubClientId") as String?) ?: System.getenv("OCTAVIA_CLIENT_ID") ?: ""
+        buildConfigField("String", "GITHUB_CLIENT_ID", "\"$clientId\"")
+        // Tests only: -PloginBase=http://10.0.2.2:8080 sends device sign-in to the fake GitHub too.
+        val loginBase = (project.findProperty("loginBase") as String?) ?: "https://github.com"
+        buildConfigField("String", "LOGIN_BASE", "\"$loginBase\"")
+        manifestPlaceholders["cleartext"] = (apiBase.startsWith("http://") || loginBase.startsWith("http://")).toString()
         versionName = "RC XIV"
         // Only English is shown, so drop the other languages bundled by libraries.
         resourceConfigurations += "en"
