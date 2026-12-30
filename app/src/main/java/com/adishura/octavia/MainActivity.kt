@@ -200,6 +200,7 @@ class MainActivity : ComponentActivity() {
                     BackHandler { moveTaskToBack(true) }
                     LockScreen(
                         onUnlock = { entry -> settings.unlock(entry).also { if (it == UnlockResult.Ok) locked.value = false } },
+                        onBiometricOk = { locked.value = false },
                         onSignOut = { signOut() },
                     )
                 }

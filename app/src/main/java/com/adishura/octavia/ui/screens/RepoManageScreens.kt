@@ -142,7 +142,7 @@ fun NewRepoScreen(onBack: () -> Unit, onCreated: (Repo) -> Unit) {
             HorizontalDivider()
             Text("Starter files", style = MaterialTheme.typography.titleSmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Add a README", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text("Add a README", Modifier.weight(1f).padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = readme, onCheckedChange = { readme = it })
             }
             Picker("Licence", LICENSES, license) { license = it }

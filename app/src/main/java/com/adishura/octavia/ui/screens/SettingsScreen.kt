@@ -65,6 +65,9 @@ import com.adishura.octavia.ui.components.LocalAppSettings
 import com.adishura.octavia.ui.components.OctaviaIcons
 import com.adishura.octavia.ui.components.readable
 import com.adishura.octavia.ui.components.openUrl
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.alpha
+import com.adishura.octavia.ui.components.BiometricLock
 import com.adishura.octavia.data.DELETED_REPOS_URL
 import androidx.compose.ui.platform.LocalContext
 
@@ -73,6 +76,7 @@ import androidx.compose.ui.platform.LocalContext
 fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
     val settings = LocalAppSettings.current
     val context = LocalContext.current
+    var bioError by remember { mutableStateOf<String?>(null) }
     var setPin by remember { mutableStateOf(false) }
     var linkAuth by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
@@ -104,14 +108,14 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
             val canUseWallpaper = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             Section(OctaviaIcons.Palette, "Colours", null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Wallpaper colours", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Text("Wallpaper colours", Modifier.weight(1f).padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge)
                     Switch(
                         checked = settings.wallpaperColours && canUseWallpaper,
                         onCheckedChange = settings::changeWallpaperColours,
                         enabled = canUseWallpaper,
                     )
                 }
-                Note(if (canUseWallpaper) "Off uses Octavia indigo." else "Not available on this Android version.")
+                Note(if (canUseWallpaper) "Off uses Octavia indigo." else "Not available on this Android version.", BelowSwitch)
             }
             SectionDivider()
 
@@ -122,6 +126,19 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
                     OctaviaIcons.Shield, "Authenticator", "Stratum, Aegis or any 2FA app",
                     settings.lockMode == LockMode.AUTHENTICATOR,
                 ) { linkAuth = true }
+                val bioProblem = remember { BiometricLock.problem(context) }
+                LockRow(
+                    OctaviaIcons.Fingerprint, "Fingerprint or face",
+                    bioError ?: bioProblem ?: "Your phone's screen lock works too",
+                    settings.lockMode == LockMode.BIOMETRIC,
+                    enabled = bioProblem == null,
+                ) {
+                    bioError = null
+                    // Turn it on only after one successful check, so nobody locks themselves out.
+                    BiometricLock.prompt(context, "Confirm to turn on biometric unlock") { ok, msg ->
+                        if (ok) settings.setBiometric() else bioError = msg
+                    }
+                }
 
                 if (settings.lockEnabled) {
                     Spacer(Modifier.size(12.dp))
@@ -144,7 +161,7 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
                     when (settings.lockMode) {
                         LockMode.PIN -> LinkRow("Change PIN") { setPin = true }
                         LockMode.AUTHENTICATOR -> LinkRow("Link a different authenticator") { linkAuth = true }
-                        LockMode.OFF -> {}
+                        LockMode.BIOMETRIC, LockMode.OFF -> {}
                     }
                 }
             }
@@ -213,8 +230,11 @@ private fun Section(icon: ImageVector, title: String, note: String?, content: @C
 private fun SectionDivider() = HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
 @Composable
-private fun Note(text: String) =
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Note(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** Room between a switch row and the note under it, so a label that wraps to two lines doesn't touch the note. */
+private val BelowSwitch = Modifier.padding(top = 6.dp)
 
 /** Slider with fixed stops, its value on the right and stop labels underneath. */
 @Composable
@@ -245,13 +265,14 @@ private fun StepSlider(
 
 /** One choice in a plain list, with a radio dot. */
 @Composable
-private fun LockRow(icon: ImageVector, title: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
+private fun LockRow(icon: ImageVector, title: String, subtitle: String?, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .selectable(selected = selected, enabled = enabled, onClick = onClick, role = Role.RadioButton)
+            .alpha(if (enabled) 1f else 0.5f)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -261,7 +282,7 @@ private fun LockRow(icon: ImageVector, title: String, subtitle: String?, selecte
             Text(title, style = MaterialTheme.typography.bodyLarge)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        RadioButton(selected = selected, onClick = null)
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
     }
 }
 
@@ -343,8 +364,9 @@ fun PinPad(onDigit: (String) -> Unit, onDelete: () -> Unit, onEnter: () -> Unit)
 }
 
 @Composable
-fun LockScreen(onUnlock: (String) -> UnlockResult, onSignOut: () -> Unit) {
+fun LockScreen(onUnlock: (String) -> UnlockResult, onBiometricOk: () -> Unit, onSignOut: () -> Unit) {
     val settings = LocalAppSettings.current
+    if (settings.lockMode == LockMode.BIOMETRIC) return BiometricLockScreen(onBiometricOk, onSignOut)
     val auth = settings.lockMode == LockMode.AUTHENTICATOR
     val max = if (auth) 6 else 8
     var entry by remember { mutableStateOf("") }
@@ -378,6 +400,51 @@ fun LockScreen(onUnlock: (String) -> UnlockResult, onSignOut: () -> Unit) {
                     onEnter = ::submit,
                 )
                 TextButton(onClick = { confirmSignOut = true }) { Text(if (auth) "Lost your phone? Sign out instead" else "Forgot it? Sign out instead") }
+            }
+        }
+    }
+    if (confirmSignOut) AlertDialog(
+        onDismissRequest = { confirmSignOut = false },
+        title = { Text("Sign out instead?") },
+        text = { Text("Your token and the lock are removed from this device. Sign in again with a token to keep using Octavia.") },
+        confirmButton = { TextButton(onClick = { confirmSignOut = false; onSignOut() }) { Text("Sign out") } },
+        dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
+    )
+}
+
+/** Lock screen for fingerprint or face: opens Android's prompt straight away, with a button to try again. */
+@Composable
+private fun BiometricLockScreen(onOk: () -> Unit, onSignOut: () -> Unit) {
+    val context = LocalContext.current
+    var message by remember { mutableStateOf<String?>(null) }
+    var confirmSignOut by remember { mutableStateOf(false) }
+    fun ask() {
+        message = BiometricLock.problem(context)?.let { "$it. Sign out to get back in." }
+        if (message == null) BiometricLock.prompt(context, "Use your fingerprint, face or screen lock") { ok, msg ->
+            if (ok) onOk() else message = msg
+        }
+    }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(250) // let the window come to the front first
+        ask()
+    }
+    Surface(Modifier.fillMaxSize()) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(24.dp)) {
+                Icon(painterResource(R.drawable.ic_octavia_logo), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
+                Text("Octavia is locked", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    message ?: "Use your fingerprint, face or screen lock",
+                    color = if (message != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.size(8.dp))
+                FilledTonalButton(onClick = ::ask) {
+                    Icon(OctaviaIcons.Fingerprint, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Unlock")
+                }
+                TextButton(onClick = { confirmSignOut = true }) { Text("Can't unlock? Sign out instead") }
             }
         }
     }

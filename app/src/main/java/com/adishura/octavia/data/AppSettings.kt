@@ -39,7 +39,8 @@ fun pinProblem(pin: String): String? = when {
 fun hashPin(pin: String, salt: String): String =
     MessageDigest.getInstance("SHA-256").digest("$salt:$pin".toByteArray()).joinToString("") { "%02x".format(it) }
 
-enum class LockMode { OFF, PIN, AUTHENTICATOR }
+/** BIOMETRIC: fingerprint or face, with the phone's own screen lock as backup (Android 11+). */
+enum class LockMode { OFF, PIN, AUTHENTICATOR, BIOMETRIC }
 
 sealed interface UnlockResult {
     data object Ok : UnlockResult
@@ -83,6 +84,7 @@ class AppSettings(context: Context) {
     private var waitUntil = 0L
 
     private fun readMode(): LockMode = when {
+        prefs.getBoolean("lock_biometric", false) -> LockMode.BIOMETRIC
         prefs.getString("totp_ct", null) != null -> LockMode.AUTHENTICATOR
         prefs.getString("pin_hash", null) != null -> LockMode.PIN
         else -> LockMode.OFF
@@ -114,6 +116,13 @@ class AppSettings(context: Context) {
         return true
     }
 
+    /** Call only after a successful biometric check, so the person knows it works. */
+    fun setBiometric() {
+        prefs.edit().clearLockKeys().putBoolean("lock_biometric", true).apply()
+        lockMode = LockMode.BIOMETRIC
+        failures = 0
+    }
+
     fun clearLock() {
         prefs.edit().clearLockKeys().apply()
         lockMode = LockMode.OFF
@@ -127,6 +136,7 @@ class AppSettings(context: Context) {
             LockMode.OFF -> true
             LockMode.PIN -> checkPin(entry)
             LockMode.AUTHENTICATOR -> readSecret()?.let { Totp.verify(it, entry, nowMillis / 1000) } ?: false
+            LockMode.BIOMETRIC -> false // unlocked only by the system prompt, never by a typed code
         }
         if (ok) { failures = 0; return UnlockResult.Ok }
         failures++
@@ -147,7 +157,7 @@ class AppSettings(context: Context) {
     }
 
     private fun android.content.SharedPreferences.Editor.clearLockKeys() =
-        remove("pin_salt").remove("pin_hash").remove("totp_ct").remove("totp_iv")
+        remove("pin_salt").remove("pin_hash").remove("totp_ct").remove("totp_iv").remove("lock_biometric")
 
     // ---- Keystore encryption for the authenticator secret ----
     private fun key(): SecretKey {

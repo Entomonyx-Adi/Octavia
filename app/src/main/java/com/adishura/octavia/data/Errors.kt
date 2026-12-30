@@ -49,6 +49,8 @@ fun friendly(e: Throwable): String = when (e) {
     is UnknownHostException -> "Couldn't reach GitHub. Check your internet connection."
     is java.net.ConnectException, is java.net.NoRouteToHostException -> "Couldn't reach GitHub. Check your internet connection."
     is SocketTimeoutException -> "GitHub took too long to answer. Try again."
+    is javax.net.ssl.SSLException ->
+        "Couldn't make a secure connection to GitHub. The network may be blocking or changing secure connections."
     is IOException -> "Network error: ${e.message ?: e.javaClass.simpleName}"
     is kotlinx.serialization.SerializationException -> "Couldn't read GitHub's reply."
     else -> e.message ?: e.javaClass.simpleName

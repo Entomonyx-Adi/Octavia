@@ -1,6 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
+  <a href="#rc-xiii--tide">RC XIII</a> ·
   <a href="#rc-xii--current">RC XII</a> ·
   <a href="#rc-xi--reef">RC XI</a> ·
   <a href="#rc-x--salvage">RC X</a> ·
@@ -19,6 +20,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
+| RC XIII | Tide | 30 Dec 2026 | Fingerprint or face lock, spacing, clearer connection errors |
 | RC XII | Current | 29 Dec 2026 | Commits, branches, issues and pull requests, swipeable tabs |
 | RC XI | Reef | 29 Dec 2026 | Followers, following, forks, gallery picker, cover photo |
 | RC X | Salvage | 12 Dec 2026 | Restore deleted files and repositories |
@@ -31,6 +33,17 @@
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
+
+## RC XIII · Tide
+
+*30 December 2026*
+
+**Added**
+- **Fingerprint or face lock**: **Settings → App lock → Fingerprint or face** (Android 11 and newer). Android's own prompt does the check, with your phone's PIN, pattern or password as a backup; Octavia never sees any biometric data. It turns on only after one successful check, so you can't lock yourself out, and "Sign out instead" is always there.
+
+**Fixed**
+- **Switch labels** no longer run into their switch, and a small gap separates a switch from the note under it (Settings, New repository, New release).
+- **Secure connection problems** now say so plainly, instead of a raw network error.
 
 ## RC XII · Current
 

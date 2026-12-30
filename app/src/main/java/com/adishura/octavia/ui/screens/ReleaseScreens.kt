@@ -483,7 +483,7 @@ fun ReleaseEditScreen(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(end = 16.dp)) {
                     Text("Pre-release", style = MaterialTheme.typography.bodyLarge)
                     Text("Marks it as not ready for everyone", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

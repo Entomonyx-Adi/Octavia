@@ -282,4 +282,12 @@ class OctaviaTest {
         assertNotNull(parseTime("2024-12-03T05:10:22+01:00"))
         assertNull(parseTime("")); assertNull(parseTime("yesterday"))
     }
+
+    @Test fun certificateProblemsAreExplained() {
+        assertTrue(friendly(javax.net.ssl.SSLHandshakeException("bad cert")).contains("secure connection to GitHub"))
+    }
+
+    @Test fun biometricIsALockMode() {
+        assertTrue(LockMode.entries.contains(LockMode.BIOMETRIC))
+    }
 }
