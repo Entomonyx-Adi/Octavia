@@ -125,12 +125,6 @@ class Pager<T>(
         loadMore()
     }
 
-    fun refresh() {
-        job?.cancel()
-        _state.value = PageState()
-        loadMore()
-    }
-
     fun cancel() { job?.cancel() }
 }
 

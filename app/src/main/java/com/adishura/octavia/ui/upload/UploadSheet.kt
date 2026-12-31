@@ -88,10 +88,7 @@ data class UploadState(
     val target: Target? = null,
     val message: String = "",
     val items: List<UploadItem> = emptyList(),
-) {
-    val owner get() = target?.owner.orEmpty()
-    val repo get() = target?.repo.orEmpty()
-}
+)
 
 /**
  * Runs uploads in the ViewModel scope so they keep going through rotation.
@@ -104,18 +101,6 @@ class UploadViewModel : ViewModel() {
     private var dropPermissions: DragAndDropPermissions? = null
     /** Set once the sheet closes after at least one successful upload, so the file list can reload. */
     val uploadedCount = MutableStateFlow(0)
-
-    /** Folder upload (RC VI API kept for callers). */
-    fun prepare(
-        gh: GitHub,
-        resolver: ContentResolver,
-        owner: String,
-        repo: String,
-        branch: String,
-        dir: String,
-        uris: List<Uri>,
-        permissions: DragAndDropPermissions? = null,
-    ) = prepare(gh, resolver, Target.Folder(owner, repo, branch, dir), uris, permissions)
 
     fun prepare(
         gh: GitHub,

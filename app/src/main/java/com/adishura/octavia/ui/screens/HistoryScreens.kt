@@ -12,14 +12,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import com.adishura.octavia.ui.components.TopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,7 +44,6 @@ import com.adishura.octavia.ui.components.readable
 import com.adishura.octavia.ui.components.rememberLoad
 
 /** One commit: its full message and the files it changed. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CommitScreen(owner: String, name: String, sha: String, onBack: () -> Unit) {
     val gh = LocalGitHub.current
@@ -53,7 +51,7 @@ fun CommitScreen(owner: String, name: String, sha: String, onBack: () -> Unit) {
     var reload by rememberSaveable { mutableIntStateOf(0) }
     val commit = rememberLoad("commit", owner, name, sha, reload) { gh.commit(owner, name, sha) }
     Scaffold(topBar = {
-        TopAppBar(
+        TopBar(
             title = { Text(sha.take(7), fontFamily = FontFamily.Monospace) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             actions = {
@@ -113,7 +111,6 @@ fun CommitScreen(owner: String, name: String, sha: String, onBack: () -> Unit) {
 }
 
 /** An issue or pull request with its whole conversation. Read-only; reply on the website. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IssueScreen(owner: String, name: String, number: Int, onBack: () -> Unit) {
     val gh = LocalGitHub.current
@@ -121,7 +118,7 @@ fun IssueScreen(owner: String, name: String, number: Int, onBack: () -> Unit) {
     var reload by rememberSaveable { mutableIntStateOf(0) }
     val issue = rememberLoad("issue", owner, name, number, reload) { gh.issue(owner, name, number) }
     Scaffold(topBar = {
-        TopAppBar(
+        TopBar(
             title = { Text("#$number") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             actions = {

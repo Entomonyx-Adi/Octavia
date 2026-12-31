@@ -175,10 +175,10 @@ class OctaviaTest {
     @Test fun totpAllowsSmallClockDrift() {
         val secret = "12345678901234567890".toByteArray()
         val now = 1234567890L
-        assertTrue(Totp.verify(secret, Totp.code(secret, now - 30), now))
-        assertTrue(Totp.verify(secret, Totp.code(secret, now + 30), now))
-        assertFalse(Totp.verify(secret, Totp.code(secret, now + 120), now))
-        assertFalse(Totp.verify(secret, "12345", now))
+        assertNotNull(Totp.matchStep(secret, Totp.code(secret, now - 30), now))
+        assertNotNull(Totp.matchStep(secret, Totp.code(secret, now + 30), now))
+        assertNull(Totp.matchStep(secret, Totp.code(secret, now + 120), now))
+        assertNull(Totp.matchStep(secret, "12345", now))
     }
 
     @Test fun base32() {

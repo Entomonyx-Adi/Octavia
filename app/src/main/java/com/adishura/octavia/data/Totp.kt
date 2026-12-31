@@ -39,12 +39,9 @@ object Totp {
         return (bin % 10.0.pow(digits).toInt()).toString().padStart(digits, '0')
     }
 
-    /** Accepts the current code and its neighbours (±30 s) to allow for a slightly wrong clock. */
-    fun verify(secret: ByteArray, entered: String, nowSeconds: Long, window: Int = 1): Boolean =
-        matchStep(secret, entered, nowSeconds, window) != null
-
     /**
      * The 30-second step [entered] belongs to, or null if it matches none near [nowSeconds].
+     * Accepts the current code and its neighbours (±30 s) to allow for a slightly wrong clock.
      * Callers remember the last step used so a code can't be used twice.
      */
     fun matchStep(secret: ByteArray, entered: String, nowSeconds: Long, window: Int = 1): Long? {

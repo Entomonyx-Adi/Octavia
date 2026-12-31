@@ -53,7 +53,6 @@ import androidx.compose.ui.semantics.Role
 import kotlin.math.roundToInt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,7 +62,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.adishura.octavia.ui.components.TopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,7 +88,6 @@ import com.adishura.octavia.ui.components.LocalAppSettings
 import com.adishura.octavia.ui.components.OctaviaIcons
 import com.adishura.octavia.ui.components.readable
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
     val settings = LocalAppSettings.current
@@ -134,7 +132,7 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            TopBar(
                 title = { Text(PAGES.firstOrNull { it.key == page }?.title ?: "Settings") },
                 navigationIcon = { IconButton(onClick = { if (page != null) page = parentOf(page) else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             )

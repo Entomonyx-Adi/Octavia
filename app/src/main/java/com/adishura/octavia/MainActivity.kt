@@ -1,5 +1,10 @@
 package com.adishura.octavia
 
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.platform.LocalView
+import android.os.Build
 import com.adishura.octavia.ui.screens.IssueScreen
 import com.adishura.octavia.ui.screens.CommitScreen
 import com.adishura.octavia.ui.screens.ForksScreen
@@ -19,7 +24,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.adishura.octavia.data.AppSettings
@@ -93,12 +97,16 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("locked", locked.value)
-        outState.putLong("stoppedAt", stoppedAt)
+        // Rotating isn't leaving. Before Android 9 this runs ahead of onStop, so take the time here.
+        outState.putLong(
+            "stoppedAt",
+            if (isChangingConfigurations) 0L else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) SystemClock.elapsedRealtime() else stoppedAt,
+        )
     }
 
     override fun onStop() {
         super.onStop()
-        stoppedAt = SystemClock.elapsedRealtime()
+        if (!isChangingConfigurations) stoppedAt = SystemClock.elapsedRealtime()
         // Leaving Octavia ends the 30-second window: the next major action asks again.
         if (::settings.isInitialized) settings.endGuardGrace()
     }
@@ -199,12 +207,23 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 if (locked.value && settings.lockEnabled) {
-                    BackHandler { moveTaskToBack(true) }
-                    LockScreen(
-                        onUnlock = { entry -> settings.unlock(entry).also { if (it == UnlockResult.Ok) locked.value = false } },
-                        onBiometricOk = { locked.value = false },
-                        onSignOut = { signOut() },
-                    )
+                    // Covers the page; the lock itself is a window of its own, because an open dialog
+                    // (backup codes, for example) would otherwise stay visible above it.
+                    Surface(Modifier.fillMaxSize()) {}
+                    val zoomed = LocalDensity.current
+                    Dialog(
+                        onDismissRequest = { moveTaskToBack(true) },
+                        properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+                    ) {
+                        (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
+                        CompositionLocalProvider(LocalDensity provides zoomed) {
+                            LockScreen(
+                                onUnlock = { entry -> settings.unlock(entry).also { if (it == UnlockResult.Ok) locked.value = false } },
+                                onBiometricOk = { locked.value = false },
+                                onSignOut = { signOut() },
+                            )
+                        }
+                    }
                 }
               }
             }

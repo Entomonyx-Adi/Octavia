@@ -452,8 +452,16 @@ class GitHub(
     suspend fun issue(owner: String, name: String, number: Int): Issue =
         get("/repos/${enc(owner)}/${enc(name)}/issues/$number")
 
-    suspend fun issueComments(owner: String, name: String, number: Int): List<IssueComment> =
-        get("/repos/${enc(owner)}/${enc(name)}/issues/$number/comments?per_page=100")
+    /** Every comment, 100 per request, up to 1,000. */
+    private suspend fun issueComments(owner: String, name: String, number: Int): List<IssueComment> {
+        val all = ArrayList<IssueComment>()
+        for (page in 1..10) {
+            val part = get<List<IssueComment>>("/repos/${enc(owner)}/${enc(name)}/issues/$number/comments?per_page=100&page=$page")
+            all += part
+            if (part.size < 100) break
+        }
+        return all
+    }
 
     /** The whole conversation as one page: the opening post, then each comment. */
     suspend fun conversationHtml(owner: String, name: String, issue: Issue): String {

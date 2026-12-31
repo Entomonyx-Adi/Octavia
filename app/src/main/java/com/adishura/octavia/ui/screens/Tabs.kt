@@ -37,7 +37,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.TopAppBar
+import com.adishura.octavia.ui.components.TopBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -91,25 +91,12 @@ private fun TabScaffold(
         contentWindowInsets = WindowInsets(0),
         floatingActionButton = fab,
         topBar = {
-            // The bar's colour spans the screen; its title and buttons line up with the centred content
-            // below (readable width), and the title starts where the cards' text does (20 dp).
-            val scrolled = scroll.state.overlappedFraction > 0.01f
-            val barColour by androidx.compose.animation.animateColorAsState(
-                if (scrolled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface,
-                label = "bar colour",
+            // The title starts where the cards' text does (20 dp).
+            TopBar(
+                title = { Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp)) },
+                actions = { actions() },
+                scroll = scroll,
             )
-            Box(Modifier.fillMaxWidth().background(barColour)) {
-                TopAppBar(
-                    title = { Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp)) },
-                    actions = { actions() },
-                    scrollBehavior = scroll,
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                        scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                    ),
-                    modifier = Modifier.readable(),
-                )
-            }
         },
     ) { pad ->
         PullToRefreshBox(

@@ -45,7 +45,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.adishura.octavia.ui.components.TopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -105,7 +105,7 @@ fun NewRepoScreen(onBack: () -> Unit, onCreated: (Repo) -> Unit) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            TopBar(
                 title = { Text("New repository") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.Close, "Close") } },
             )
@@ -253,7 +253,7 @@ fun RepoSettingsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            TopBar(
                 title = { Text("Settings") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             )

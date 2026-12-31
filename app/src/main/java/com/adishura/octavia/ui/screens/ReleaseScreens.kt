@@ -54,7 +54,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.adishura.octavia.ui.components.TopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -201,7 +201,7 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            TopBar(
                 title = { Text(r?.title ?: "Release", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
@@ -361,7 +361,6 @@ private fun AssetRow(a: Asset, canDelete: Boolean, onOpen: () -> Unit, onDelete:
 
 // ---------------------------------------------------------------- draft editor
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReleaseEditScreen(
     owner: String,
@@ -440,7 +439,7 @@ fun ReleaseEditScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            TopBar(
                 title = { Text(if (id == null) "Draft a release" else "Edit release") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.Close, "Close") } },
             )

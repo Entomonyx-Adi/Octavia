@@ -9,13 +9,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import com.adishura.octavia.ui.components.TopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,7 +32,6 @@ import com.adishura.octavia.ui.components.pagedItems
 import com.adishura.octavia.ui.components.rememberPager
 
 /** First step of "Share to Octavia": choose which repository the files go to. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PickRepoScreen(count: Int, onPick: (Repo) -> Unit, onCancel: () -> Unit) {
     val gh = LocalGitHub.current
@@ -51,7 +49,7 @@ fun PickRepoScreen(count: Int, onPick: (Repo) -> Unit, onCancel: () -> Unit) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            TopBar(
                 title = { Text(if (count == 1) "Upload 1 file to…" else "Upload $count files to…") },
                 navigationIcon = { IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, "Cancel") } },
             )

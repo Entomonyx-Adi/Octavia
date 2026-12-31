@@ -60,18 +60,24 @@
   - **Account**: deleted repositories and sign out
   - **About**: version, links and credits
 - **Search switch**: Repositories and People are now one pill with a book icon and a people icon, and a highlight that slides to the side you pick.
-- **Tab titles** line up with the content below. On wide screens and panels, the title and buttons sit above the centred content instead of at the far edge.
+- **Titles line up** with the content below on every page. On wide screens and panels, the title and buttons sit above the centred content instead of at the far edge.
 - **Signing out** also turns off Confirm major actions and deletes its key.
 
 **Security**
 - **Turning it off or changing the method** needs the current confirmation first.
 - **Each code works once**: a code that has just unlocked Octavia or confirmed an action is refused if typed again, even when the app lock and major actions share one authenticator entry.
-- The authenticator key is encrypted with the Android Keystore. Backup codes are stored only as salted hashes. Five wrong codes mean a 30-second wait.
+- The authenticator key is encrypted with the Android Keystore. Backup codes are stored only as salted hashes. Five wrong codes mean a 30-second wait, and closing the app no longer resets the count. The app lock follows the same rule.
 - The chosen method is saved under a fixed name, so an update can't quietly turn the protection off.
 - This protects Octavia on this phone. Your sign-in token can still make these changes elsewhere, so also turn on two-factor sign-in on GitHub.
 
 **Performance**
-- **R8 optimises more of Octavia**: only the GitHub data models are kept as written, so networking, settings and security code is shrunk too. The APK stays at 1.9 MB with everything above added.
+- **R8 optimises all of Octavia**: networking, settings, security and the GitHub data models are now shrunk and optimised too, and hooks for profiling tools are removed. The APK stays at 1.9 MB with everything above added.
+- **Unused code removed**: functions and data fields nothing used any more, and one shared top bar instead of a copy on each page.
+
+**Fixed**
+- **The lock screen now covers open dialogs.** A dialog left open, such as the backup codes, could stay visible above it.
+- **Rotating the screen** no longer locks Octavia when "Lock again after" is set to every time.
+- **Long issues and pull requests** show the whole conversation, up to 1,000 comments. Before, it stopped at 100 without saying so.
 
 ## RC XIV · Ink
 

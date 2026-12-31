@@ -1,14 +1,7 @@
 # Octavia R8 rules. Libraries (OkHttp, Coil, kotlinx.serialization, AndroidX) ship their own.
 
-# GitHub data models are read from JSON by generated serializers: keep those classes and their
-# serializers whole. Everything else (networking, settings, screens) is free for R8 to optimise.
--keep @kotlinx.serialization.Serializable class com.adishura.octavia.** { *; }
--keep class com.adishura.octavia.**$$serializer { *; }
--keepclassmembers @kotlinx.serialization.Serializable class com.adishura.octavia.** {
-    *** Companion;
-    *** serializer(...);
-}
--keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod
+# GitHub's data models need no rule of their own: their JSON readers are generated code that R8 can
+# follow, and kotlinx.serialization ships rules for the few lookups it can't. So unused fields go too.
 
 # Readable crash reports: keep line numbers, hide original file names.
 -keepattributes SourceFile, LineNumberTable
@@ -30,6 +23,13 @@
 -assumenosideeffects class android.util.Log {
     public static int v(...);
     public static int d(...);
+}
+
+# Compose's hooks for profiling tools: never read in a release build, but called by every screen.
+-assumenosideeffects class androidx.compose.runtime.ComposerKt {
+    boolean isTraceInProgress();
+    void traceEventStart(...);
+    void traceEventEnd(...);
 }
 
 # Kotlin null checks on parameters are only useful while developing.

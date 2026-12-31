@@ -6,12 +6,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import com.adishura.octavia.ui.components.TopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,7 +33,6 @@ import com.adishura.octavia.ui.components.pagedItems
 import com.adishura.octavia.ui.components.AutoLoad
 import com.adishura.octavia.ui.components.RepoCard
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UserScreen(login: String, onBack: () -> Unit, onRepo: (Repo) -> Unit, onPeople: (String, Boolean) -> Unit = { _, _ -> }) {
     val gh = LocalGitHub.current
@@ -49,7 +47,7 @@ fun UserScreen(login: String, onBack: () -> Unit, onRepo: (Repo) -> Unit, onPeop
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            TopBar(
                 title = { Text(login) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {

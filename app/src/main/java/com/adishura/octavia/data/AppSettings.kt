@@ -82,8 +82,36 @@ class AppSettings(context: Context) {
         coverFile.delete(); coverChanged()
     }
 
-    private var failures = 0
-    private var waitUntil = 0L
+    /**
+     * Counts wrong codes; [Guard.MAX_TRIES] in a row start a wait. Kept on the phone, so closing
+     * Octavia doesn't give new tries.
+     */
+    private inner class Tries(private val name: String) {
+        /** Seconds still to wait, or 0. */
+        fun waitLeft(now: Long): Int {
+            val left = prefs.getLong("${name}_wait_until", 0) - now
+            if (left > Guard.WAIT_SECONDS * 1000L) return startWait(now) // the clock was set back
+            return if (left > 0) ((left + 999) / 1000).toInt() else 0
+        }
+
+        /** Records a wrong code. Returns the seconds to wait if that was one too many, else 0. */
+        fun wrong(now: Long): Int {
+            val n = prefs.getInt("${name}_wrong", 0) + 1
+            if (n >= Guard.MAX_TRIES) return startWait(now)
+            prefs.edit().putInt("${name}_wrong", n).apply()
+            return 0
+        }
+
+        private fun startWait(now: Long): Int {
+            prefs.edit().remove("${name}_wrong").putLong("${name}_wait_until", now + Guard.WAIT_SECONDS * 1000L).apply()
+            return Guard.WAIT_SECONDS
+        }
+
+        fun reset() = prefs.edit().remove("${name}_wrong").remove("${name}_wait_until").apply()
+    }
+
+    private val lockTries = Tries("lock")
+    private val guardTries = Tries("guard")
 
     private fun readMode(): LockMode = when {
         prefs.getBoolean("lock_biometric", false) -> LockMode.BIOMETRIC
@@ -125,19 +153,18 @@ class AppSettings(context: Context) {
     fun setBiometric() {
         prefs.edit().clearLockKeys().putBoolean("lock_biometric", true).apply()
         lockMode = LockMode.BIOMETRIC
-        failures = 0
     }
 
     fun clearLock() {
         prefs.edit().clearLockKeys().apply()
         clearPending(PENDING_LOCK)
+        lockTries.reset()
         lockMode = LockMode.OFF
-        failures = 0
     }
 
     /** Checks a PIN or authenticator code, with a 30-second wait after 5 wrong tries. */
     fun unlock(entry: String, nowMillis: Long = System.currentTimeMillis()): UnlockResult {
-        if (nowMillis < waitUntil) return UnlockResult.Wait(((waitUntil - nowMillis) / 1000 + 1).toInt())
+        lockTries.waitLeft(nowMillis).let { if (it > 0) return UnlockResult.Wait(it) }
         val ok = when (lockMode) {
             LockMode.OFF -> true
             LockMode.PIN -> checkPin(entry)
@@ -151,10 +178,9 @@ class AppSettings(context: Context) {
             }
             LockMode.BIOMETRIC -> false // unlocked only by the system prompt, never by a typed code
         }
-        if (ok) { failures = 0; return UnlockResult.Ok }
-        failures++
-        if (failures >= 5) { failures = 0; waitUntil = nowMillis + 30_000; return UnlockResult.Wait(30) }
-        return UnlockResult.Wrong
+        if (ok) { lockTries.reset(); return UnlockResult.Ok }
+        val wait = lockTries.wrong(nowMillis)
+        return if (wait > 0) UnlockResult.Wait(wait) else UnlockResult.Wrong
     }
 
     private fun checkPin(pin: String): Boolean {
@@ -173,18 +199,13 @@ class AppSettings(context: Context) {
         remove("pin_salt").remove("pin_hash").remove("totp_ct").remove("totp_iv").remove("totp_last_step").remove("lock_biometric")
 
     // ---- Confirm major actions (separate from the app lock) ----
-    var guardMethod by mutableStateOf(readGuardMethod())
+    var guardMethod by mutableStateOf(GuardMethod.fromKey(prefs.getString("guard_method", null)))
         private set
     val guardOn: Boolean get() = guardMethod != GuardMethod.OFF
     var backupLeft by mutableIntStateOf(backupHashes().size)
         private set
-    private var guardFailures = 0
-    private var guardWaitUntil = 0L
     /** In memory only: closing Octavia always asks again. */
     private var guardGraceUntil = 0L
-
-    private fun readGuardMethod(): GuardMethod =
-        GuardMethod.fromKey(prefs.getString("guard_method", null))
 
     /** True when a major action can go ahead without asking (off, or confirmed in the last 30 s). */
     fun guardPasses(nowMillis: Long = System.currentTimeMillis()): Boolean = !guardOn || nowMillis < guardGraceUntil
@@ -240,12 +261,13 @@ class AppSettings(context: Context) {
         guardMethod = GuardMethod.OFF
         backupLeft = 0
         guardGraceUntil = 0L
+        guardTries.reset()
         clearPending(PENDING_GUARD)
     }
 
     /** Checks a 6-digit code or a backup code, with a 30-second wait after 5 wrong tries. */
     fun checkGuard(entry: String, nowMillis: Long = System.currentTimeMillis()): GuardResult {
-        if (nowMillis < guardWaitUntil) return GuardResult.Wait(((guardWaitUntil - nowMillis) / 1000 + 1).toInt())
+        guardTries.waitLeft(nowMillis).let { if (it > 0) return GuardResult.Wait(it) }
         val result: GuardResult = if (Guard.looksLikeBackup(entry)) {
             val salt = prefs.getString("guard_salt", null)
             val hashes = backupHashes()
@@ -265,17 +287,12 @@ class AppSettings(context: Context) {
             }
         }
         if (result != GuardResult.Wrong) {
-            guardFailures = 0
-            guardGraceUntil = nowMillis + Guard.GRACE_SECONDS * 1000
+            guardTries.reset()
+            markGuardPassed(nowMillis)
             return result
         }
-        guardFailures++
-        if (guardFailures >= Guard.MAX_TRIES) {
-            guardFailures = 0
-            guardWaitUntil = nowMillis + Guard.WAIT_SECONDS * 1000L
-            return GuardResult.Wait(Guard.WAIT_SECONDS)
-        }
-        return GuardResult.Wrong
+        val wait = guardTries.wrong(nowMillis)
+        return if (wait > 0) GuardResult.Wait(wait) else GuardResult.Wrong
     }
 
     /**

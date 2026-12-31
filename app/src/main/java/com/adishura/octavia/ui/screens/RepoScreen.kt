@@ -25,6 +25,7 @@ import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.adishura.octavia.ui.upload.Phase
+import com.adishura.octavia.ui.upload.Target
 import com.adishura.octavia.data.Release
 import com.adishura.octavia.ui.components.rememberPager
 import com.adishura.octavia.ui.components.AutoLoad
@@ -63,7 +64,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.adishura.octavia.ui.components.TopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -157,7 +158,7 @@ fun RepoScreen(
     val resolver = context.contentResolver
     fun upload(uris: List<Uri>, perms: DragAndDropPermissions? = null) {
         val r = loaded ?: return run { perms?.release() }
-        uploads.prepare(gh, resolver, r.owner.login, r.name, branch ?: r.defaultBranch, path, uris, perms)
+        uploads.prepare(gh, resolver, Target.Folder(r.owner.login, r.name, branch ?: r.defaultBranch, path), uris, perms)
     }
     var pickMenu by remember { mutableStateOf(false) }
     val picker = rememberPickSource { uris -> upload(uris) }
@@ -189,7 +190,7 @@ fun RepoScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            TopBar(
                 title = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }

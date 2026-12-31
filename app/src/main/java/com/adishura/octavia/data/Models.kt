@@ -15,7 +15,6 @@ data class User(
     @SerialName("public_repos") val publicRepos: Int = 0,
     val followers: Int = 0,
     val following: Int = 0,
-    @SerialName("html_url") val htmlUrl: String = "",
     val type: String = "User",
 )
 
@@ -35,13 +34,11 @@ data class Repo(
     val description: String? = null,
     @SerialName("stargazers_count") val stars: Int = 0,
     @SerialName("forks_count") val forks: Int = 0,
-    @SerialName("watchers_count") val watchers: Int = 0,
     val language: String? = null,
     val private: Boolean = false,
     val fork: Boolean = false,
     @SerialName("default_branch") val defaultBranch: String = "main",
     @SerialName("updated_at") val updatedAt: String? = null,
-    @SerialName("html_url") val htmlUrl: String = "",
     val license: License? = null,
     val topics: List<String> = emptyList(),
     val permissions: RepoPermissions? = null,
@@ -61,8 +58,6 @@ data class ContentItem(
     val path: String,
     val type: String,
     val size: Long = 0,
-    @SerialName("download_url") val downloadUrl: String? = null,
-    @SerialName("html_url") val htmlUrl: String? = null,
 )
 
 @Serializable
@@ -76,7 +71,7 @@ data class Notification(
 )
 
 @Serializable
-data class Subject(val title: String, val type: String, val url: String? = null)
+data class Subject(val title: String, val type: String)
 
 @Serializable
 data class SearchResult<T>(
@@ -109,10 +104,8 @@ data class Asset(
     val size: Long = 0,
     @SerialName("download_count") val downloads: Int = 0,
     @SerialName("browser_download_url") val downloadUrl: String = "",
-    @SerialName("content_type") val contentType: String? = null,
     /** "sha256:…" when GitHub provides it. */
     val digest: String? = null,
-    val state: String? = null,
 )
 
 data class ContributionDay(val date: String, val count: Int, val weekday: Int)
@@ -162,7 +155,6 @@ data class Commit(
     val sha: String,
     val commit: CommitMessage = CommitMessage(),
     val author: Owner? = null,
-    @SerialName("html_url") val htmlUrl: String = "",
     val files: List<ChangedFile> = emptyList(),
     val stats: CommitStats? = null,
 ) {
