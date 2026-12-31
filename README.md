@@ -229,6 +229,7 @@ Your GitHub password is never typed into Octavia. There are two ways in:
 | Extra permissions | For a token, also tick `user:follow` to follow people, `delete_repo` to delete repositories, and `workflow` to upload files into `.github/workflows`. Sign in with GitHub asks for these by itself. |
 | Where the token lives | Encrypted on your phone with a key in the Android Keystore, and sent only to GitHub |
 | Signing out | **Settings → Account → Sign out** removes the token from the phone |
+| This device's token | **Settings → Security → Signed-in apps** shows its permissions and expiry date |
 | Revoking access | **Settings → Security → Signed-in apps** opens the right page. On GitHub: **Settings → Applications** (Sign in with GitHub) or **Settings → Developer settings → Personal access tokens** (token) |
 | "Your session expired" | The token expired or was revoked. Sign in again |
 

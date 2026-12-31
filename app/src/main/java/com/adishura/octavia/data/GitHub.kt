@@ -157,6 +157,27 @@ class GitHub(
 
     // ---- Users ----
     suspend fun me(): User = get("/user")
+
+    /** This device's token: permissions and expiry, from the reply's headers. Always asks GitHub, never a saved page. */
+    suspend fun tokenInfo(): TokenInfo = withContext(Dispatchers.IO) {
+        val fresh = CacheControl.Builder().noStore().build()
+        client.newCall(request("$base/user", "GET", "application/vnd.github+json", null, fresh)).await().use { res ->
+            val text = res.body?.string().orEmpty()
+            if (!res.isSuccessful) {
+                if (res.code == 401) onUnauthorized()
+                throw GitHubException(
+                    res.code,
+                    httpErrorMessage(res.code, null, res.header("x-ratelimit-remaining"), res.header("x-ratelimit-reset"), res.header("retry-after")),
+                )
+            }
+            val me: User = json.decodeFromString(text)
+            TokenInfo(
+                me.login, me.avatarUrl, tokenKind(token),
+                describeScopes(res.header("x-oauth-scopes")),
+                res.header("github-authentication-token-expiration"),
+            )
+        }
+    }
     suspend fun user(login: String): User = get("/users/${enc(login)}")
 
     // ---- Repos (paged, 1-based) ----

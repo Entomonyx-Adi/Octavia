@@ -50,7 +50,7 @@
 - **One key per link**: opening the link screen again reuses the same key until linking finishes, so an entry you already saved keeps working.
 - **Reuses your Octavia entry**: if your authenticator already has one, linking again or switching method only asks for its current code. Tap New entry instead to add another.
 - **About page** (Settings → About): the banner from this repository, the release name, source code, changelog, licence and credits. The logo stands in while offline.
-- **Signed-in apps** (Settings → Security): opens GitHub's own pages for authorised apps, access tokens, and browsers and devices. GitHub doesn't let any app read or change these lists, so they are managed on the website.
+- **Signed-in apps** (Settings → Security): a **This device** card shows your account, how this device signed in, its token's permissions in plain words and its expiry date, in red when a week or less is left. Below it are GitHub's own pages for authorised apps, access tokens, and browsers and devices. GitHub doesn't let apps read those lists, so other devices are managed on the website.
 
 **Changed**
 - **Settings redesigned**: a short list of categories with tinted icons, each saying how it's set now. Tap one to open its page.

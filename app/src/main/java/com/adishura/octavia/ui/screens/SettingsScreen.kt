@@ -11,6 +11,11 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.adishura.octavia.ui.components.openUrl
+import com.adishura.octavia.ui.components.Avatar
+import com.adishura.octavia.ui.components.Load
+import com.adishura.octavia.ui.components.LocalGitHub
+import com.adishura.octavia.ui.components.rememberLoad
+import com.adishura.octavia.data.expiryText
 import com.adishura.octavia.data.DELETED_REPOS_URL
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -193,7 +198,7 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     ) {
                         Column(Modifier.padding(vertical = 6.dp)) {
-                            CategoryRow(OctaviaIcons.Devices, "Signed-in apps", "Check and remove access on GitHub") { page = "apps" }
+                            CategoryRow(OctaviaIcons.Devices, "Signed-in apps", "This device's token, and access on GitHub") { page = "apps" }
                         }
                     }
                 Section(Icons.Outlined.Lock, "App lock", null) {
@@ -464,15 +469,62 @@ private fun AboutPage() {
 @Composable
 private fun SignedInAppsPage() {
     val context = LocalContext.current
+    ThisDeviceCard()
     Note(
-        "GitHub doesn't let apps see this list, so each one opens on the website, where you can also remove access.",
-        Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        "GitHub doesn't let apps see your other devices, so these open on the website, where you can also remove access.",
+        Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 8.dp),
     )
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(vertical = 6.dp)) {
             CategoryRow(OctaviaIcons.Devices, "Authorised apps", "Apps you signed in to with GitHub") { openUrl(context, "https://github.com/settings/applications") }
             CategoryRow(OctaviaIcons.Key, "Access tokens", "Tokens for apps, git and scripts") { openUrl(context, "https://github.com/settings/tokens") }
             CategoryRow(OctaviaIcons.Computer, "Browsers and devices", "Where you're signed in to the website") { openUrl(context, "https://github.com/settings/sessions") }
+        }
+    }
+}
+
+/** The token on this device: account, how it signed in, expiry and permissions. */
+@Composable
+private fun ThisDeviceCard() {
+    val gh = LocalGitHub.current
+    var reload by remember { mutableIntStateOf(0) }
+    val info = rememberLoad("tokenInfo", reload) { gh.tokenInfo() }
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("This device", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            when (info) {
+                Load.Loading -> Text("Asking GitHub…", color = quiet)
+                is Load.Failed -> {
+                    Text(info.message, color = quiet)
+                    LinkRow("Try again") { reload++ }
+                }
+                is Load.Done -> {
+                    val t = info.value
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Avatar(t.avatarUrl, 42)
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("@${t.login}", style = MaterialTheme.typography.titleMedium)
+                            Text("${Build.MODEL} · ${t.kind}", style = MaterialTheme.typography.bodyMedium, color = quiet)
+                        }
+                    }
+                    val (expiry, soon) = expiryText(t.expires)
+                    Text(expiry, style = MaterialTheme.typography.bodyLarge, color = if (soon) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    Column {
+                        Text("Permissions", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            t.permissions?.let { p -> if (p.isEmpty()) "None: public information only" else p.joinToString("\n") }
+                                ?: "GitHub doesn't list them for this kind of token. Open Access tokens below.",
+                            style = MaterialTheme.typography.bodyMedium, color = quiet,
+                        )
+                    }
+                }
+            }
         }
     }
 }

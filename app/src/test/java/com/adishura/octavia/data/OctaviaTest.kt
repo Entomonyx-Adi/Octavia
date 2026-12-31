@@ -359,4 +359,26 @@ class OctaviaTest {
         assertEquals(GuardMethod.OFF, GuardMethod.fromKey(null))
         assertEquals(GuardMethod.OFF, GuardMethod.fromKey("nonsense"))
     }
+
+    // ---- This device
+    @Test fun scopesInPlainWords() {
+        assertEquals(listOf("Repositories, including private", "Delete repositories", "gist"), describeScopes("repo, delete_repo, gist"))
+        assertEquals(emptyList<String>(), describeScopes(""))
+        assertNull(describeScopes(null)) // fine-grained tokens
+    }
+
+    @Test fun tokenKinds() {
+        assertEquals("Sign in with GitHub", tokenKind("gho_x"))
+        assertEquals("Fine-grained token", tokenKind("github_pat_x"))
+        assertEquals("Personal access token", tokenKind("ghp_x"))
+    }
+
+    @Test fun tokenExpiry() {
+        val day = java.time.LocalDate.of(2026, 12, 31); val india = java.time.ZoneId.of("Asia/Kolkata")
+        assertEquals("Expires 1 Mar 2027, in 60 days" to false, expiryText("2027-03-01 09:30:00 UTC", day, india))
+        assertEquals("Expires 1 Jan 2027, tomorrow" to true, expiryText("2026-12-31 20:00:00 UTC", day, india)) // past midnight in India
+        assertEquals("Expires 7 Jan 2027, in 7 days" to true, expiryText("2027-01-07 09:30:00 +0530", day, india))
+        assertEquals("No expiry date" to false, expiryText(null, day, india))
+        assertEquals("Expires someday" to false, expiryText("someday", day, india))
+    }
 }
