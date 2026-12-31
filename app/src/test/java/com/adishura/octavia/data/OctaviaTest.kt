@@ -313,4 +313,50 @@ class OctaviaTest {
         assertEquals(DeviceLogin.DEVICE_PAGE, DeviceLogin.safePage("http://github.com/login/device"))
         assertEquals(DeviceLogin.DEVICE_PAGE, DeviceLogin.safePage("javascript:alert(1)"))
     }
+
+    // ---- Confirm major actions
+    @Test fun backupCodesShape() {
+        val codes = Guard.newBackupCodes()
+        assertEquals(Guard.BACKUP_COUNT, codes.size)
+        assertEquals(codes.size, codes.toSet().size)
+        codes.forEach { assertTrue(Regex("[a-z2-9]{4}-[a-z2-9]{4}").matches(it)); assertTrue(Guard.looksLikeBackup(it)) }
+        assertFalse(Guard.looksLikeBackup("123456"))
+    }
+
+    @Test fun backupCodesMatchLooselyButOnlyTheirOwn() {
+        val codes = listOf("k7wq-3mzd", "abcd-efgh")
+        val hashes = codes.map { Guard.hashBackup(it, "salt") }
+        assertEquals(0, Guard.matchBackup("K7WQ 3MZD", "salt", hashes))
+        assertEquals(1, Guard.matchBackup("abcdefgh", "salt", hashes))
+        assertEquals(-1, Guard.matchBackup("k7wq-3mze", "salt", hashes))
+        assertEquals(-1, Guard.matchBackup("k7wq-3mzd", "other", hashes))
+        assertFalse(hashes.any { it.contains("k7wq") })
+    }
+
+    @Test fun guardMethodsSayWhatTheyNeed() {
+        assertFalse(GuardMethod.OFF.usesCode || GuardMethod.OFF.usesBiometric)
+        assertTrue(GuardMethod.CODE.usesCode && !GuardMethod.CODE.usesBiometric)
+        assertTrue(!GuardMethod.FINGERPRINT.usesCode && GuardMethod.FINGERPRINT.usesBiometric)
+        assertTrue(GuardMethod.BOTH.usesCode && GuardMethod.BOTH.usesBiometric)
+    }
+
+    @Test fun aCodeWorksOnlyOnce() {
+        val secret = "12345678901234567890".toByteArray()
+        val now = 1234567890L
+        val step = Totp.matchStep(secret, Totp.code(secret, now), now)!!
+        assertEquals(now / 30, step)
+        assertTrue(Totp.isFresh(step, -1))
+        assertFalse(Totp.isFresh(step, step))          // same code again
+        assertFalse(Totp.isFresh(step - 1, step))      // the previous code, still inside the drift window
+        assertTrue(Totp.isFresh(step + 1, step))       // the next code
+        assertNull(Totp.matchStep(secret, "000000", now))
+    }
+
+    @Test fun guardMethodKeysAreStable() {
+        // Saved on the phone: changing these would turn protection off after an update.
+        assertEquals(listOf("off", "code", "fingerprint", "both"), GuardMethod.entries.map { it.key })
+        GuardMethod.entries.forEach { assertEquals(it, GuardMethod.fromKey(it.key)) }
+        assertEquals(GuardMethod.OFF, GuardMethod.fromKey(null))
+        assertEquals(GuardMethod.OFF, GuardMethod.fromKey("nonsense"))
+    }
 }

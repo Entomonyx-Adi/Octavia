@@ -1,8 +1,13 @@
 # Octavia R8 rules. Libraries (OkHttp, Coil, kotlinx.serialization, AndroidX) ship their own.
 
-# GitHub data models are read from JSON by generated serializers: keep them whole.
--keep class com.adishura.octavia.data.** { *; }
--keepclassmembers class com.adishura.octavia.data.** { *** Companion; }
+# GitHub data models are read from JSON by generated serializers: keep those classes and their
+# serializers whole. Everything else (networking, settings, screens) is free for R8 to optimise.
+-keep @kotlinx.serialization.Serializable class com.adishura.octavia.** { *; }
+-keep class com.adishura.octavia.**$$serializer { *; }
+-keepclassmembers @kotlinx.serialization.Serializable class com.adishura.octavia.** {
+    *** Companion;
+    *** serializer(...);
+}
 -keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod
 
 # Readable crash reports: keep line numbers, hide original file names.

@@ -1,6 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
+  <a href="#rc-xv--anchor">RC XV</a> ·
   <a href="#rc-xiv--ink">RC XIV</a> ·
   <a href="#rc-xiii--tide">RC XIII</a> ·
   <a href="#rc-xii--current">RC XII</a> ·
@@ -21,6 +22,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
+| RC XV | Anchor | 31 Dec 2026 | Confirm major actions, redesigned Settings, About page |
 | RC XIV | Ink | 30 Dec 2026 | New tentacle icon |
 | RC XIII | Tide | 30 Dec 2026 | Fingerprint or face lock, spacing, clearer connection errors |
 | RC XII | Current | 29 Dec 2026 | Commits, branches, issues and pull requests, swipeable tabs |
@@ -35,6 +37,41 @@
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
+
+## RC XV · Anchor
+
+*31 December 2026*
+
+**Added**
+- **Confirm major actions** (Settings → Security). Before you rename, archive, change the visibility of or delete a repository, or delete a release or one of its files, Octavia asks you to confirm. Choose an authenticator code, your fingerprint or face, or both (fingerprint first, then a code). Off by default.
+- **Backup codes**: 8 one-time codes, shown once when you link an authenticator, for when it isn't to hand. Make new ones any time in Settings; the old ones stop working.
+- **30-second window**: one confirmation covers the next 30 seconds, so deleting several files in a row asks once. Leaving Octavia, even briefly, ends the window.
+- **Open in authenticator app**: links an authenticator on the same phone with one tap, for major actions and for the app lock. The QR code and the typed key are still there for other devices.
+- **One key per link**: opening the link screen again reuses the same key until linking finishes, so an entry you already saved keeps working.
+- **Reuses your Octavia entry**: if your authenticator already has one, linking again or switching method only asks for its current code. Tap New entry instead to add another.
+- **About page** (Settings → About): the banner from this repository, the release name, source code, changelog, licence and credits. The logo stands in while offline.
+- **Signed-in apps** (Settings → Security): opens GitHub's own pages for authorised apps, access tokens, and browsers and devices. GitHub doesn't let any app read or change these lists, so they are managed on the website.
+
+**Changed**
+- **Settings redesigned**: a short list of categories with tinted icons, each saying how it's set now. Tap one to open its page.
+  - **Appearance**: zoom and colours
+  - **Home**: cover photo
+  - **Security**: signed-in apps, app lock and Confirm major actions
+  - **Account**: deleted repositories and sign out
+  - **About**: version, links and credits
+- **Search switch**: Repositories and People are now one pill with a book icon and a people icon, and a highlight that slides to the side you pick.
+- **Tab titles** line up with the content below. On wide screens and panels, the title and buttons sit above the centred content instead of at the far edge.
+- **Signing out** also turns off Confirm major actions and deletes its key.
+
+**Security**
+- **Turning it off or changing the method** needs the current confirmation first.
+- **Each code works once**: a code that has just unlocked Octavia or confirmed an action is refused if typed again, even when the app lock and major actions share one authenticator entry.
+- The authenticator key is encrypted with the Android Keystore. Backup codes are stored only as salted hashes. Five wrong codes mean a 30-second wait.
+- The chosen method is saved under a fixed name, so an update can't quietly turn the protection off.
+- This protects Octavia on this phone. Your sign-in token can still make these changes elsewhere, so also turn on two-factor sign-in on GitHub.
+
+**Performance**
+- **R8 optimises more of Octavia**: only the GitHub data models are kept as written, so networking, settings and security code is shrunk too. The APK stays at 1.9 MB with everything above added.
 
 ## RC XIV · Ink
 
@@ -262,4 +299,4 @@
 - Material 3 with dynamic colour, themed adaptive icon, splash screen.
 - GitHub Actions build that publishes the APK on `RC-*` tags.
 
-<p align="center"><sub><a href="README.md">README</a> · <a href="https://github.com/Adishura-05/Octavia/releases">Releases</a></sub></p>
+<p align="center"><sub><a href="README.md">README</a> · <a href="https://github.com/Entomonyx-Adi/Octavia/releases">Releases</a></sub></p>

@@ -1,5 +1,7 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.ui.components.GuardPrompt
+import com.adishura.octavia.ui.components.rememberGuard
 import com.adishura.octavia.data.MAX_IMPORTED_TITLE
 import com.adishura.octavia.data.MAX_TITLE
 import com.adishura.octavia.data.MAX_REF
@@ -164,6 +166,7 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
     var error by remember { mutableStateOf<String?>(null) }
     var working by remember { mutableStateOf(false) }
     var deleteAsset by remember { mutableStateOf<Asset?>(null) }
+    val guard = rememberGuard()
     val pull = rememberPullState()
 
     val uploads: UploadViewModel = viewModel()
@@ -294,12 +297,13 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
             confirmButton = {
                 TextButton(onClick = {
                     confirm = null
-                    act({ gh.deleteRelease(owner, name, id) }) { onBack() }
+                    guard.confirm("Delete ${rel.title}") { act({ gh.deleteRelease(owner, name, id) }) { onBack() } }
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
         )
     }
+    GuardPrompt(guard)
     deleteAsset?.let { a ->
         AlertDialog(
             onDismissRequest = { deleteAsset = null },
@@ -308,7 +312,7 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
             confirmButton = {
                 TextButton(onClick = {
                     deleteAsset = null
-                    act({ gh.deleteAsset(owner, name, a.id) }) { reload++ }
+                    guard.confirm("Delete ${a.name}") { act({ gh.deleteAsset(owner, name, a.id) }) { reload++ } }
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { deleteAsset = null }) { Text("Cancel") } },

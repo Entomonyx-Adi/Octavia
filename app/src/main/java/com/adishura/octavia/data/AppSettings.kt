@@ -45,6 +45,8 @@ enum class LockMode { OFF, PIN, AUTHENTICATOR, BIOMETRIC }
 sealed interface UnlockResult {
     data object Ok : UnlockResult
     data object Wrong : UnlockResult
+    /** The right code, but it was already used once. */
+    data object Used : UnlockResult
     data class Wait(val seconds: Int) : UnlockResult
 }
 
@@ -109,9 +111,12 @@ class AppSettings(context: Context) {
     }
 
     /** Stores the authenticator secret encrypted with the Android Keystore. */
-    fun setAuthenticator(secret: ByteArray): Boolean {
+    fun setAuthenticator(secret: ByteArray, usedStep: Long = -1): Boolean {
         val (ct, iv) = runCatching { encrypt(secret) }.getOrElse { return false }
-        prefs.edit().clearLockKeys().putString("totp_ct", ct).putString("totp_iv", iv).apply()
+        // Linking the same key again must not make an already used code valid.
+        val last = if (readSecret()?.contentEquals(secret) == true) maxOf(usedStep, lastStep("totp_last_step")) else usedStep
+        prefs.edit().clearLockKeys().putString("totp_ct", ct).putString("totp_iv", iv).putLong("totp_last_step", last).apply()
+        clearPending(PENDING_LOCK)
         lockMode = LockMode.AUTHENTICATOR
         return true
     }
@@ -125,6 +130,7 @@ class AppSettings(context: Context) {
 
     fun clearLock() {
         prefs.edit().clearLockKeys().apply()
+        clearPending(PENDING_LOCK)
         lockMode = LockMode.OFF
         failures = 0
     }
@@ -135,7 +141,14 @@ class AppSettings(context: Context) {
         val ok = when (lockMode) {
             LockMode.OFF -> true
             LockMode.PIN -> checkPin(entry)
-            LockMode.AUTHENTICATOR -> readSecret()?.let { Totp.verify(it, entry, nowMillis / 1000) } ?: false
+            LockMode.AUTHENTICATOR -> {
+                val step = readSecret()?.let { Totp.matchStep(it, entry, nowMillis / 1000) }
+                when {
+                    step == null -> false
+                    !Totp.isFresh(step, lastStep("totp_last_step")) -> return UnlockResult.Used
+                    else -> { prefs.edit().putLong("totp_last_step", step).apply(); true }
+                }
+            }
             LockMode.BIOMETRIC -> false // unlocked only by the system prompt, never by a typed code
         }
         if (ok) { failures = 0; return UnlockResult.Ok }
@@ -157,7 +170,160 @@ class AppSettings(context: Context) {
     }
 
     private fun android.content.SharedPreferences.Editor.clearLockKeys() =
-        remove("pin_salt").remove("pin_hash").remove("totp_ct").remove("totp_iv").remove("lock_biometric")
+        remove("pin_salt").remove("pin_hash").remove("totp_ct").remove("totp_iv").remove("totp_last_step").remove("lock_biometric")
+
+    // ---- Confirm major actions (separate from the app lock) ----
+    var guardMethod by mutableStateOf(readGuardMethod())
+        private set
+    val guardOn: Boolean get() = guardMethod != GuardMethod.OFF
+    var backupLeft by mutableIntStateOf(backupHashes().size)
+        private set
+    private var guardFailures = 0
+    private var guardWaitUntil = 0L
+    /** In memory only: closing Octavia always asks again. */
+    private var guardGraceUntil = 0L
+
+    private fun readGuardMethod(): GuardMethod =
+        GuardMethod.fromKey(prefs.getString("guard_method", null))
+
+    /** True when a major action can go ahead without asking (off, or confirmed in the last 30 s). */
+    fun guardPasses(nowMillis: Long = System.currentTimeMillis()): Boolean = !guardOn || nowMillis < guardGraceUntil
+
+    /** Called when Octavia goes to the background. */
+    fun endGuardGrace() { guardGraceUntil = 0L }
+
+    /** After a successful fingerprint-only confirmation. */
+    fun markGuardPassed(nowMillis: Long = System.currentTimeMillis()) {
+        guardGraceUntil = nowMillis + Guard.GRACE_SECONDS * 1000
+    }
+
+    /**
+     * Turns on [method]. CODE and BOTH need the authenticator [secret]; returns the backup codes to show
+     * once, an empty list for FINGERPRINT, or null if the Keystore failed.
+     */
+    fun setGuard(method: GuardMethod, secret: ByteArray?, usedStep: Long = -1): List<String>? {
+        // The key itself is kept when switching to fingerprint only, so a later switch back to a code
+        // reuses the entry already in the authenticator. Turning it off ([clearGuard]) deletes it.
+        // Linking the same key again must not make an already used code valid.
+        val sameKey = secret == null || readGuardSecret()?.contentEquals(secret) == true
+        val last = if (sameKey) maxOf(usedStep, lastStep("guard_last_step")) else usedStep
+        val e = prefs.edit().remove("guard_salt").remove("guard_backup").putLong("guard_last_step", last)
+        var codes = emptyList<String>()
+        if (method.usesCode) {
+            val (ct, iv) = runCatching { encrypt(secret ?: return null) }.getOrElse { return null }
+            codes = Guard.newBackupCodes()
+            val salt = randomHex(16)
+            e.putString("guard_ct", ct).putString("guard_iv", iv).putString("guard_salt", salt)
+                .putString("guard_backup", codes.joinToString(",") { Guard.hashBackup(it, salt) })
+        }
+        e.putString("guard_method", method.key).apply()
+        if (method.usesCode) clearPending(PENDING_GUARD)
+        guardMethod = method
+        backupLeft = codes.size
+        guardGraceUntil = 0L
+        return codes
+    }
+
+    /** New backup codes; the old ones stop working. Call only after confirming. */
+    fun renewBackupCodes(): List<String> {
+        val codes = Guard.newBackupCodes()
+        val salt = randomHex(16)
+        prefs.edit().putString("guard_salt", salt)
+            .putString("guard_backup", codes.joinToString(",") { Guard.hashBackup(it, salt) }).apply()
+        backupLeft = codes.size
+        return codes
+    }
+
+    /** Call only after confirming (or at sign-out). */
+    fun clearGuard() {
+        prefs.edit().remove("guard_method").remove("guard_ct").remove("guard_iv").remove("guard_salt").remove("guard_backup").remove("guard_last_step").apply()
+        guardMethod = GuardMethod.OFF
+        backupLeft = 0
+        guardGraceUntil = 0L
+        clearPending(PENDING_GUARD)
+    }
+
+    /** Checks a 6-digit code or a backup code, with a 30-second wait after 5 wrong tries. */
+    fun checkGuard(entry: String, nowMillis: Long = System.currentTimeMillis()): GuardResult {
+        if (nowMillis < guardWaitUntil) return GuardResult.Wait(((guardWaitUntil - nowMillis) / 1000 + 1).toInt())
+        val result: GuardResult = if (Guard.looksLikeBackup(entry)) {
+            val salt = prefs.getString("guard_salt", null)
+            val hashes = backupHashes()
+            val i = if (salt == null) -1 else Guard.matchBackup(entry, salt, hashes)
+            if (i < 0) GuardResult.Wrong else {
+                val rest = hashes.filterIndexed { j, _ -> j != i }
+                prefs.edit().putString("guard_backup", rest.joinToString(",")).apply()
+                backupLeft = rest.size
+                GuardResult.UsedBackup(rest.size)
+            }
+        } else {
+            val step = readGuardSecret()?.let { Totp.matchStep(it, entry, nowMillis / 1000) }
+            when {
+                step == null -> GuardResult.Wrong
+                !Totp.isFresh(step, lastStep("guard_last_step")) -> return GuardResult.Used
+                else -> { prefs.edit().putLong("guard_last_step", step).apply(); GuardResult.Ok }
+            }
+        }
+        if (result != GuardResult.Wrong) {
+            guardFailures = 0
+            guardGraceUntil = nowMillis + Guard.GRACE_SECONDS * 1000
+            return result
+        }
+        guardFailures++
+        if (guardFailures >= Guard.MAX_TRIES) {
+            guardFailures = 0
+            guardWaitUntil = nowMillis + Guard.WAIT_SECONDS * 1000L
+            return GuardResult.Wait(Guard.WAIT_SECONDS)
+        }
+        return GuardResult.Wrong
+    }
+
+    /**
+     * A key Octavia already shares with an authenticator (Confirm major actions first, then the app lock),
+     * so linking again can reuse that entry instead of adding a new one. Null if there is none.
+     */
+    fun existingAuthenticatorSecret(): ByteArray? = readGuardSecret() ?: readSecret()
+
+    /**
+     * The key being linked to an authenticator for [purpose], kept (encrypted) until linking finishes.
+     * Opening the link screen again reuses it, so the entry already saved in the authenticator still works
+     * instead of a new, different key being made each time.
+     */
+    fun pendingSecret(purpose: String): ByteArray {
+        val ct = prefs.getString("pending_${purpose}_ct", null)
+        val iv = prefs.getString("pending_${purpose}_iv", null)
+        if (ct != null && iv != null) runCatching { return decrypt(ct, iv) }
+        val fresh = ByteArray(20).also { SecureRandom().nextBytes(it) }
+        runCatching { encrypt(fresh) }.onSuccess { (c, i) ->
+            prefs.edit().putString("pending_${purpose}_ct", c).putString("pending_${purpose}_iv", i).apply()
+        }
+        return fresh
+    }
+
+    /** Throws away the half-linked key so the next link starts fresh. */
+    fun clearPending(purpose: String) {
+        prefs.edit().remove("pending_${purpose}_ct").remove("pending_${purpose}_iv").apply()
+    }
+
+    /**
+     * The last code step used with [name]'s key. When the app lock and major actions share one
+     * authenticator entry, a code used in either place counts as used in both.
+     */
+    private fun lastStep(name: String): Long {
+        val lock = readSecret()
+        val shared = lock != null && readGuardSecret()?.contentEquals(lock) == true
+        return if (shared) maxOf(prefs.getLong("totp_last_step", -1), prefs.getLong("guard_last_step", -1))
+        else prefs.getLong(name, -1)
+    }
+
+    private fun backupHashes(): List<String> =
+        prefs.getString("guard_backup", null)?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
+
+    private fun readGuardSecret(): ByteArray? {
+        val ct = prefs.getString("guard_ct", null) ?: return null
+        val iv = prefs.getString("guard_iv", null) ?: return null
+        return runCatching { decrypt(ct, iv) }.getOrNull()
+    }
 
     // ---- Keystore encryption for the authenticator secret ----
     private fun key(): SecretKey {
@@ -187,5 +353,9 @@ class AppSettings(context: Context) {
     private fun unb64(s: String) = Base64.decode(s, Base64.NO_WRAP)
     private fun randomHex(n: Int) = ByteArray(n).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
-    private companion object { const val ALIAS = "octavia_lock_key" }
+    companion object {
+        private const val ALIAS = "octavia_lock_key"
+        const val PENDING_LOCK = "lock"
+        const val PENDING_GUARD = "guard"
+    }
 }

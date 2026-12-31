@@ -1,6 +1,22 @@
 package com.adishura.octavia.ui.screens
 
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.adishura.octavia.ui.components.openUrl
+import com.adishura.octavia.data.DELETED_REPOS_URL
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.alpha
+import com.adishura.octavia.ui.components.BiometricLock
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,18 +74,15 @@ import com.adishura.octavia.data.ZOOM_STEPS
 import com.adishura.octavia.data.RELOCK_MINUTES
 import com.adishura.octavia.data.LockMode
 import com.adishura.octavia.data.Totp
+import com.adishura.octavia.data.GuardMethod
+import com.adishura.octavia.ui.components.GuardPrompt
+import com.adishura.octavia.ui.components.rememberGuard
 import com.adishura.octavia.data.UnlockResult
 import androidx.compose.ui.graphics.asImageBitmap
 import com.adishura.octavia.data.pinProblem
 import com.adishura.octavia.ui.components.LocalAppSettings
 import com.adishura.octavia.ui.components.OctaviaIcons
 import com.adishura.octavia.ui.components.readable
-import com.adishura.octavia.ui.components.openUrl
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.draw.alpha
-import com.adishura.octavia.ui.components.BiometricLock
-import com.adishura.octavia.data.DELETED_REPOS_URL
-import androidx.compose.ui.platform.LocalContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,120 +92,233 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
     var bioError by remember { mutableStateOf<String?>(null) }
     var setPin by remember { mutableStateOf(false) }
     var linkAuth by remember { mutableStateOf(false) }
+    /** CODE or BOTH while linking an authenticator for major actions. */
+    var linkGuard by remember { mutableStateOf<GuardMethod?>(null) }
+    var backupCodes by remember { mutableStateOf<List<String>?>(null) }
+    val guard = rememberGuard()
+    val bioProblem = remember { BiometricLock.problem(context) }
+    var guardBioError by remember { mutableStateOf<String?>(null) }
+    // Sets up [m]; a fingerprint method is checked once first so nobody turns on something that can't pass.
+    fun setUpGuard(m: GuardMethod) {
+        guardBioError = null
+        when {
+            m == GuardMethod.OFF -> settings.clearGuard()
+            m.usesBiometric -> BiometricLock.prompt(context, "Confirm to use your fingerprint for major actions") { ok, msg ->
+                when {
+                    !ok -> guardBioError = msg
+                    m.usesCode -> linkGuard = m
+                    else -> settings.setGuard(m, null)
+                }
+            }
+            else -> linkGuard = m
+        }
+    }
+    // Changing or turning off needs the current confirmation, otherwise it would be easy to bypass.
+    fun chooseGuard(m: GuardMethod) {
+        if (m == settings.guardMethod) return
+        if (!settings.guardOn) setUpGuard(m)
+        else guard.confirm(if (m == GuardMethod.OFF) "Turn off confirmation for major actions" else "Change how major actions are confirmed") { setUpGuard(m) }
+    }
     var confirmSignOut by remember { mutableStateOf(false) }
+    var editCover by rememberSaveable { mutableStateOf(false) }
+    /** null = the list of categories; otherwise one of [PAGES]. */
+    var page by rememberSaveable { mutableStateOf<String?>(null) }
+    androidx.activity.compose.BackHandler(enabled = page != null) { page = parentOf(page) }
     // Zoom is applied when the finger lifts: rescaling the whole app mid-drag would jump under the finger.
     var zoomIndex by remember(settings.zoom) { mutableFloatStateOf(ZOOM_STEPS.indexOf(settings.zoom).coerceAtLeast(0).toFloat()) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                title = { Text(PAGES.firstOrNull { it.key == page }?.title ?: "Settings") },
+                navigationIcon = { IconButton(onClick = { if (page != null) page = parentOf(page) else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             )
         },
     ) { pad ->
+        AnimatedContent(
+            targetState = page,
+            transitionSpec = {
+                val forward = depthOf(targetState) > depthOf(initialState)
+                (slideInHorizontally { w -> if (forward) w / 4 else -w / 4 } + fadeIn()) togetherWith
+                    (slideOutHorizontally { w -> if (forward) -w / 4 else w / 4 } + fadeOut())
+            },
+            label = "settings page",
+        ) { p ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).readable().padding(bottom = 24.dp)) {
-            Section(OctaviaIcons.ZoomIn, "Zoom", "Bigger text and buttons, for panels.") {
-                StepSlider(
-                    label = "Size",
-                    value = "${(ZOOM_STEPS[zoomIndex.roundToInt()] * 100).toInt()}%",
-                    index = zoomIndex,
-                    count = ZOOM_STEPS.size,
-                    ticks = ZOOM_STEPS.map { "${(it * 100).toInt()}" },
-                    onChange = { zoomIndex = it },
-                    onDone = { settings.changeZoom(ZOOM_STEPS[zoomIndex.roundToInt()]) },
+            when (p) {
+                null -> SettingsHome(
+                    appearance = "Zoom ${(settings.zoom * 100).toInt()}% · " + if (settings.wallpaperColours && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "Wallpaper colours" else "Indigo",
+                    home = if (settings.coverStamp != 0L) "Cover photo set" else "No cover photo",
+                    security = "App lock: ${lockName(settings.lockMode)} · Major actions: ${guardName(settings.guardMethod)}",
+                    account = "Deleted repositories, sign out",
+                    about = "Octavia ${appVersion(context)}",
+                    onOpen = { page = it },
                 )
-            }
-            SectionDivider()
-
-            val canUseWallpaper = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            Section(OctaviaIcons.Palette, "Colours", null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Wallpaper colours", Modifier.weight(1f).padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge)
-                    Switch(
-                        checked = settings.wallpaperColours && canUseWallpaper,
-                        onCheckedChange = settings::changeWallpaperColours,
-                        enabled = canUseWallpaper,
-                    )
-                }
-                Note(if (canUseWallpaper) "Off uses Octavia indigo." else "Not available on this Android version.", BelowSwitch)
-            }
-            SectionDivider()
-
-            Section(Icons.Outlined.Lock, "App lock", null) {
-                LockRow(OctaviaIcons.LockOpen, "Off", null, settings.lockMode == LockMode.OFF) { settings.clearLock() }
-                LockRow(OctaviaIcons.Dialpad, "PIN", null, settings.lockMode == LockMode.PIN) { setPin = true }
-                LockRow(
-                    OctaviaIcons.Shield, "Authenticator", "Stratum, Aegis or any 2FA app",
-                    settings.lockMode == LockMode.AUTHENTICATOR,
-                ) { linkAuth = true }
-                val bioProblem = remember { BiometricLock.problem(context) }
-                LockRow(
-                    OctaviaIcons.Fingerprint, "Fingerprint or face",
-                    bioError ?: bioProblem ?: "Your phone's screen lock works too",
-                    settings.lockMode == LockMode.BIOMETRIC,
-                    enabled = bioProblem == null,
-                ) {
-                    bioError = null
-                    // Turn it on only after one successful check, so nobody locks themselves out.
-                    BiometricLock.prompt(context, "Confirm to turn on biometric unlock") { ok, msg ->
-                        if (ok) settings.setBiometric() else bioError = msg
-                    }
-                }
-
-                if (settings.lockEnabled) {
-                    Spacer(Modifier.size(12.dp))
-                    var relockIndex by remember(settings.relockMinutes) {
-                        mutableFloatStateOf(RELOCK_MINUTES.indexOf(settings.relockMinutes).coerceAtLeast(0).toFloat())
-                    }
+                "appearance" -> {
+                Section(OctaviaIcons.ZoomIn, "Zoom", "Bigger text and buttons, for panels.") {
                     StepSlider(
-                        label = "Lock again after",
-                        value = relockText(RELOCK_MINUTES[relockIndex.roundToInt()]),
-                        index = relockIndex,
-                        count = RELOCK_MINUTES.size,
-                        ticks = RELOCK_MINUTES.map { if (it == 0) "Now" else if (it == 60) "1h" else "$it" },
-                        onChange = { relockIndex = it; settings.changeRelock(RELOCK_MINUTES[it.roundToInt()]) },
-                        onDone = {},
+                        label = "Size",
+                        value = "${(ZOOM_STEPS[zoomIndex.roundToInt()] * 100).toInt()}%",
+                        index = zoomIndex,
+                        count = ZOOM_STEPS.size,
+                        ticks = ZOOM_STEPS.map { "${(it * 100).toInt()}" },
+                        onChange = { zoomIndex = it },
+                        onDone = { settings.changeZoom(ZOOM_STEPS[zoomIndex.roundToInt()]) },
                     )
-                    if (settings.relockMinutes == 0) {
-                        Spacer(Modifier.size(6.dp))
-                        Note("Locks whenever you leave Octavia, even briefly for the file picker.")
-                    }
-                    when (settings.lockMode) {
-                        LockMode.PIN -> LinkRow("Change PIN") { setPin = true }
-                        LockMode.AUTHENTICATOR -> LinkRow("Link a different authenticator") { linkAuth = true }
-                        LockMode.BIOMETRIC, LockMode.OFF -> {}
-                    }
                 }
-            }
-            SectionDivider()
+                SectionDivider()
+                val canUseWallpaper = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                Section(OctaviaIcons.Palette, "Colours", null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Wallpaper colours", Modifier.weight(1f).padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge)
+                        Switch(
+                            checked = settings.wallpaperColours && canUseWallpaper,
+                            onCheckedChange = settings::changeWallpaperColours,
+                            enabled = canUseWallpaper,
+                        )
+                    }
+                    Note(if (canUseWallpaper) "Off uses Octavia indigo." else "Not available on this Android version.", BelowSwitch)
+                }
+                }
+                "home" -> {
+                Section(OctaviaIcons.Photos, "Cover photo", null) {
+                    Note("Shown behind your profile on Home. Kept on this phone only.")
+                    LinkRow(if (settings.coverStamp != 0L) "Change or remove" else "Choose a photo") { editCover = true }
+                }
+                }
+                "security" -> {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = MaterialTheme.shapes.extraLarge,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Column(Modifier.padding(vertical = 6.dp)) {
+                            CategoryRow(OctaviaIcons.Devices, "Signed-in apps", "Check and remove access on GitHub") { page = "apps" }
+                        }
+                    }
+                Section(Icons.Outlined.Lock, "App lock", null) {
+                    LockRow(OctaviaIcons.LockOpen, "Off", null, settings.lockMode == LockMode.OFF) { settings.clearLock() }
+                    LockRow(OctaviaIcons.Dialpad, "PIN", null, settings.lockMode == LockMode.PIN) { setPin = true }
+                    LockRow(
+                        OctaviaIcons.Shield, "Authenticator", "Stratum, Aegis or any 2FA app",
+                        settings.lockMode == LockMode.AUTHENTICATOR,
+                    ) { linkAuth = true }
+                    LockRow(
+                        OctaviaIcons.Fingerprint, "Fingerprint or face",
+                        bioError ?: bioProblem ?: "Your phone's screen lock works too",
+                        settings.lockMode == LockMode.BIOMETRIC,
+                        enabled = bioProblem == null,
+                    ) {
+                        bioError = null
+                        // Turn it on only after one successful check, so nobody locks themselves out.
+                        BiometricLock.prompt(context, "Confirm to turn on biometric unlock") { ok, msg ->
+                            if (ok) settings.setBiometric() else bioError = msg
+                        }
+                    }
 
-            Section(Icons.Outlined.Person, "Account", null) {
-                LinkRow("Deleted repositories") { openUrl(context, DELETED_REPOS_URL) }
-                Text(
-                    "GitHub keeps deleted repositories for 90 days. Restore them there.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.size(8.dp))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.small)
-                        .clickable { confirmSignOut = true }
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(painterResource(R.drawable.ic_logout), null, tint = MaterialTheme.colorScheme.error)
-                    Spacer(Modifier.width(14.dp))
-                    Text("Sign out", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium)
+                    if (settings.lockEnabled) {
+                        Spacer(Modifier.size(12.dp))
+                        var relockIndex by remember(settings.relockMinutes) {
+                            mutableFloatStateOf(RELOCK_MINUTES.indexOf(settings.relockMinutes).coerceAtLeast(0).toFloat())
+                        }
+                        StepSlider(
+                            label = "Lock again after",
+                            value = relockText(RELOCK_MINUTES[relockIndex.roundToInt()]),
+                            index = relockIndex,
+                            count = RELOCK_MINUTES.size,
+                            ticks = RELOCK_MINUTES.map { if (it == 0) "Now" else if (it == 60) "1h" else "$it" },
+                            onChange = { relockIndex = it; settings.changeRelock(RELOCK_MINUTES[it.roundToInt()]) },
+                            onDone = {},
+                        )
+                        if (settings.relockMinutes == 0) {
+                            Spacer(Modifier.size(6.dp))
+                            Note("Locks whenever you leave Octavia, even briefly for the file picker.")
+                        }
+                        when (settings.lockMode) {
+                            LockMode.PIN -> LinkRow("Change PIN") { setPin = true }
+                            LockMode.AUTHENTICATOR -> LinkRow("Link a different authenticator") { linkAuth = true }
+                            LockMode.BIOMETRIC, LockMode.OFF -> {}
+                        }
+                    }
                 }
+                SectionDivider()
+                Section(OctaviaIcons.Shield, "Confirm major actions", "Asked before renaming, archiving, changing visibility of or deleting a repository, and deleting releases or their files.") {
+                    LockRow(OctaviaIcons.LockOpen, "Off", null, settings.guardMethod == GuardMethod.OFF) { chooseGuard(GuardMethod.OFF) }
+                    LockRow(
+                        OctaviaIcons.Dialpad, "Authenticator code", "Aegis, Stratum, 2FAS or any 2FA app",
+                        settings.guardMethod == GuardMethod.CODE,
+                    ) { chooseGuard(GuardMethod.CODE) }
+                    LockRow(
+                        OctaviaIcons.Fingerprint, "Fingerprint or face", bioProblem ?: "Quickest when your authenticator is on this phone",
+                        settings.guardMethod == GuardMethod.FINGERPRINT, enabled = bioProblem == null,
+                    ) { chooseGuard(GuardMethod.FINGERPRINT) }
+                    LockRow(
+                        OctaviaIcons.Shield, "Both", bioProblem ?: "Fingerprint, then a code",
+                        settings.guardMethod == GuardMethod.BOTH, enabled = bioProblem == null,
+                    ) { chooseGuard(GuardMethod.BOTH) }
+                    guardBioError?.let { Note(it, Modifier.padding(top = 6.dp)) }
+                    if (settings.guardOn) {
+                        Note(
+                            "One confirmation covers 30 seconds, so several deletes in a row ask once." +
+                                if (settings.guardMethod.usesCode) " ${settings.backupLeft} backup codes left." else "",
+                            Modifier.padding(top = 6.dp),
+                        )
+                        if (settings.guardMethod.usesCode) LinkRow("Make new backup codes") {
+                            guard.confirm("Make new backup codes. The old ones stop working.") { backupCodes = settings.renewBackupCodes() }
+                        }
+                    }
+                    Note("This protects Octavia on this phone. Also turn on two-factor sign-in on GitHub to protect your account itself.", Modifier.padding(top = 6.dp))
+                }
+                }
+                "account" -> {
+                Section(Icons.Outlined.Person, "Account", null) {
+                    LinkRow("Deleted repositories") { openUrl(context, DELETED_REPOS_URL) }
+                    Text(
+                        "GitHub keeps deleted repositories for 90 days. Restore them there.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable { confirmSignOut = true }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(R.drawable.ic_logout), null, tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(14.dp))
+                        Text("Sign out", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                }
+                "about" -> AboutPage()
+                "apps" -> SignedInAppsPage()
             }
+        }
         }
     }
 
     if (setPin) SetPinDialog(onDone = { pin -> settings.setPin(pin); setPin = false }, onCancel = { setPin = false })
-    if (linkAuth) LinkAuthenticatorDialog(onDone = { linkAuth = false }, onCancel = { linkAuth = false })
+    if (linkAuth) LinkAuthenticatorDialog(onCancel = { linkAuth = false }, existing = remember { settings.existingAuthenticatorSecret() }) { secret, step ->
+        if (settings.setAuthenticator(secret, step)) { linkAuth = false; null } else "Couldn't store the key securely on this device."
+    }
+    linkGuard?.let { m ->
+        LinkAuthenticatorDialog(
+            onCancel = { linkGuard = null },
+            account = "Octavia actions",
+            title = "Link an authenticator for major actions",
+            purpose = com.adishura.octavia.data.AppSettings.PENDING_GUARD,
+            existing = remember { settings.existingAuthenticatorSecret() },
+        ) { secret, step ->
+            val codes = settings.setGuard(m, secret, step)
+            if (codes == null) "Couldn't store the key securely on this device." else { linkGuard = null; backupCodes = codes; null }
+        }
+    }
+    GuardPrompt(guard)
+    if (editCover) CoverDialog(onDismiss = { editCover = false })
+    backupCodes?.let { codes -> BackupCodesDialog(codes) { backupCodes = null } }
     if (confirmSignOut) AlertDialog(
         onDismissRequest = { confirmSignOut = false },
         title = { Text("Sign out?") },
@@ -200,6 +326,173 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
         confirmButton = { TextButton(onClick = { confirmSignOut = false; onSignOut() }) { Text("Sign out") } },
         dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
     )
+}
+
+private class SettingsPage(val key: String, val title: String, val icon: @Composable () -> ImageVector)
+
+private val PAGES = listOf(
+    SettingsPage("appearance", "Appearance") { OctaviaIcons.Palette },
+    SettingsPage("home", "Home") { Icons.Outlined.Home },
+    SettingsPage("security", "Security") { OctaviaIcons.Shield },
+    SettingsPage("account", "Account") { Icons.Outlined.Person },
+    SettingsPage("about", "About") { Icons.Outlined.Info },
+    SettingsPage("apps", "Signed-in apps") { OctaviaIcons.Devices },
+)
+
+/** Where Back goes from each page: sub-pages return to their category, categories to the list. */
+private fun parentOf(page: String?): String? = when (page) {
+    "apps" -> "security"
+    else -> null
+}
+
+private fun depthOf(page: String?): Int = when (page) { null -> 0; "apps" -> 2; else -> 1 }
+
+private fun lockName(m: LockMode) = when (m) {
+    LockMode.OFF -> "Off"
+    LockMode.PIN -> "PIN"
+    LockMode.AUTHENTICATOR -> "Authenticator"
+    LockMode.BIOMETRIC -> "Fingerprint"
+}
+
+private fun guardName(m: GuardMethod) = when (m) {
+    GuardMethod.OFF -> "Off"
+    GuardMethod.CODE -> "Code"
+    GuardMethod.FINGERPRINT -> "Fingerprint"
+    GuardMethod.BOTH -> "Fingerprint and code"
+}
+
+private fun appVersion(context: android.content.Context): String =
+    runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
+
+/** The first Settings screen: categories in rounded groups, each with a tinted icon and what it's set to now. */
+@Composable
+private fun SettingsHome(appearance: String, home: String, security: String, account: String, about: String, onOpen: (String) -> Unit) {
+    val summary = mapOf("appearance" to appearance, "home" to home, "security" to security, "account" to account, "about" to about)
+    val groups = listOf(listOf("appearance", "home"), listOf("security", "account"), listOf("about"))
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        groups.forEach { keys ->
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge) {
+                Column(Modifier.padding(vertical = 6.dp)) {
+                    keys.forEach { key ->
+                        val pg = PAGES.first { it.key == key }
+                        CategoryRow(pg.icon(), pg.title, summary.getValue(key)) { onOpen(key) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryRow(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape, modifier = Modifier.size(42.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+            }
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Logo, version, links and credits. */
+@Composable
+private fun AboutPage() {
+    val context = LocalContext.current
+    // The README banner, fetched from the repository so it changes when the banner there does.
+    // Cached by Coil; the logo stands in when offline or while it loads.
+    var bannerOk by remember { mutableStateOf(true) }
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
+    ) {
+        if (bannerOk) {
+            coil.compose.SubcomposeAsyncImage(
+                model = coil.request.ImageRequest.Builder(context).data(BANNER_URL).crossfade(true).build(),
+                contentDescription = "Octavia banner",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().aspectRatio(1774f / 886f).clickable { openUrl(context, ABOUT_REPO) },
+                loading = { AboutLogo() },
+                error = { bannerOk = false },
+            )
+        } else {
+            AboutLogo()
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            "${appVersion(context)} · ${com.adishura.octavia.BuildConfig.RELEASE_NAME}",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.padding(horizontal = 16.dp)) {
+        Column(Modifier.padding(vertical = 6.dp)) {
+            CategoryRow(OctaviaIcons.Fork, "Source code", "github.com/Entomonyx-Adi/Octavia") { openUrl(context, ABOUT_REPO) }
+            CategoryRow(Icons.Outlined.Info, "Changelog", "What changed in each release") { openUrl(context, "$ABOUT_REPO/blob/main/CHANGELOG.md") }
+            CategoryRow(OctaviaIcons.Folder, "Licence", "Apache License 2.0") { openUrl(context, "$ABOUT_REPO/blob/main/LICENSE") }
+        }
+    }
+    Spacer(Modifier.size(16.dp))
+    Section(Icons.Outlined.Person, "Credits", null) {
+        listOf(
+            "Development and Design" to "Claude Opus 5.5",
+            "Concept and Testing" to "Aditya Sai Prasad",
+        ).forEach { (role, who) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Text(who, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(role, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Note("Not affiliated with or endorsed by GitHub.", Modifier.padding(top = 8.dp))
+    }
+}
+
+/**
+ * GitHub gives apps no way to list or remove tokens and authorised apps (that API was removed in
+ * November 2020), so this page opens the three places on the website where they are managed.
+ */
+@Composable
+private fun SignedInAppsPage() {
+    val context = LocalContext.current
+    Note(
+        "GitHub doesn't let apps see this list, so each one opens on the website, where you can also remove access.",
+        Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+    )
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(Modifier.padding(vertical = 6.dp)) {
+            CategoryRow(OctaviaIcons.Devices, "Authorised apps", "Apps you signed in to with GitHub") { openUrl(context, "https://github.com/settings/applications") }
+            CategoryRow(OctaviaIcons.Key, "Access tokens", "Tokens for apps, git and scripts") { openUrl(context, "https://github.com/settings/tokens") }
+            CategoryRow(OctaviaIcons.Computer, "Browsers and devices", "Where you're signed in to the website") { openUrl(context, "https://github.com/settings/sessions") }
+        }
+    }
+}
+
+private const val ABOUT_REPO = "https://github.com/Entomonyx-Adi/Octavia"
+private const val BANNER_URL = "https://raw.githubusercontent.com/Entomonyx-Adi/Octavia/main/assets/banner/banner.png"
+
+/** Stand-in for the banner: logo, name and tagline. */
+@Composable
+private fun AboutLogo() {
+    Column(
+        Modifier.fillMaxWidth().aspectRatio(1774f / 886f),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_octavia_logo), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(64.dp))
+        Spacer(Modifier.size(10.dp))
+        Text("Octavia", style = MaterialTheme.typography.headlineSmall)
+        Text("Your GitHub, in Material You", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 private fun relockText(min: Int) = when (min) {
@@ -376,6 +669,7 @@ fun LockScreen(onUnlock: (String) -> UnlockResult, onBiometricOk: () -> Unit, on
         message = when (val r = onUnlock(entry)) {
             UnlockResult.Ok -> null
             UnlockResult.Wrong -> if (auth) "That code didn't match. Use the newest one." else "Wrong PIN. Try again."
+            UnlockResult.Used -> "That code was just used. Wait for the next one."
             is UnlockResult.Wait -> "Too many tries. Wait ${r.seconds} seconds."
         }
         entry = ""
@@ -459,17 +753,37 @@ private fun BiometricLockScreen(onOk: () -> Unit, onSignOut: () -> Unit) {
 
 /** Shows a QR code for an authenticator app, then asks for one code to prove it's linked. */
 @Composable
-private fun LinkAuthenticatorDialog(onDone: () -> Unit, onCancel: () -> Unit) {
+private fun LinkAuthenticatorDialog(
+    onCancel: () -> Unit,
+    account: String = "GitHub on Android",
+    title: String = "Link your authenticator",
+    /** Which half-linked key to reuse: [AppSettings.PENDING_LOCK] or [AppSettings.PENDING_GUARD]. */
+    purpose: String = com.adishura.octavia.data.AppSettings.PENDING_LOCK,
+    /** A key already in the authenticator: offered first, so no new entry is needed. */
+    existing: ByteArray? = null,
+    /** Stores the secret; [step] is the code's time step, so the same code can't be used again. Returns an error, or null when done. */
+    onLinked: (secret: ByteArray, step: Long) -> String?,
+) {
+    var reuse by rememberSaveable { mutableStateOf(existing != null) }
+    if (reuse && existing != null) {
+        ReuseAuthenticatorDialog(existing, onCancel, onNew = { reuse = false }, onLinked = onLinked)
+        return
+    }
+    val context = LocalContext.current
     val settings = LocalAppSettings.current
-    val secret = remember { ByteArray(20).also { java.security.SecureRandom().nextBytes(it) } }
+    // Same key every time this opens until linking finishes, so no duplicate entries with different codes.
+    val secret = remember(purpose) { settings.pendingSecret(purpose) }
+    var sent by rememberSaveable { mutableStateOf(false) }
     val key = remember { Totp.base32Encode(secret) }
-    val qr = remember { qrBitmap(Totp.uri(key, "GitHub on Android"), 640) }
+    val link = remember { Totp.uri(key, account) }
+    val qr = remember { qrBitmap(link, 640) }
+    var noApp by remember { mutableStateOf(false) }
     var entry by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var step by remember { mutableIntStateOf(0) }
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(if (step == 0) "Link your authenticator" else "Enter a code to finish") },
+        title = { Text(if (step == 0) title else "Enter a code to finish") },
         text = {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -477,7 +791,24 @@ private fun LinkAuthenticatorDialog(onDone: () -> Unit, onCancel: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             ) {
                 if (step == 0) {
-                    Text("In Stratum, Aegis or any authenticator app, add a new entry and scan this code.", textAlign = TextAlign.Center)
+                    Text("Authenticator on this phone? Tap the button, then tap Save in the authenticator and come back. On another device, scan the code.", textAlign = TextAlign.Center)
+                    androidx.compose.material3.FilledTonalButton(onClick = {
+                        noApp = false
+                        try {
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link)))
+                            sent = true
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            noApp = true
+                        }
+                    }) { Text(if (sent) "Open again" else "Open in authenticator app") }
+                    if (sent) Text(
+                        "Already sent. Saved it? Tap Next. Opening again would add a second copy of the same entry.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                    )
+                    if (noApp) Text(
+                        "No app opened the link. Scan the code or type the key below.",
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+                    )
                     Surface(color = androidx.compose.ui.graphics.Color.White, shape = MaterialTheme.shapes.medium) {
                         androidx.compose.foundation.Image(qr, "QR code for your authenticator app", Modifier.padding(8.dp).size(220.dp))
                     }
@@ -491,15 +822,16 @@ private fun LinkAuthenticatorDialog(onDone: () -> Unit, onCancel: () -> Unit) {
                         )
                     }
                 } else {
-                    Text("Type the 6-digit code your app shows for Octavia.", textAlign = TextAlign.Center)
+                    Text("Type the 6-digit code your app now shows for $account (it may be listed under Octavia). No entry? Go back and save it in the authenticator first.", textAlign = TextAlign.Center)
                     message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
                     PinDots(entry.length, 6)
                     PinPad(
                         onDigit = {
                             if (entry.length < 6) { entry += it; message = null }
                             if (entry.length == 6) {
-                                if (Totp.verify(secret, entry, System.currentTimeMillis() / 1000)) {
-                                    if (settings.setAuthenticator(secret)) onDone() else message = "Couldn't store the key securely on this device."
+                                val step = Totp.matchStep(secret, entry, System.currentTimeMillis() / 1000)
+                                if (step != null) {
+                                    onLinked(secret, step)?.let { message = it }
                                 } else {
                                     message = "That code didn't match. Check the panel's clock is correct, then try the newest code."
                                 }
@@ -512,8 +844,88 @@ private fun LinkAuthenticatorDialog(onDone: () -> Unit, onCancel: () -> Unit) {
                 }
             }
         },
-        confirmButton = { if (step == 0) TextButton(onClick = { step = 1 }) { Text("Next") } },
+        confirmButton = { if (step == 0) TextButton(onClick = { step = 1 }) { Text("Next") } else TextButton(onClick = { step = 0; entry = ""; message = null }) { Text("Back") } },
         dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
+}
+
+/** Octavia already has an entry in the authenticator: confirm it with one code instead of adding another. */
+@Composable
+private fun ReuseAuthenticatorDialog(
+    secret: ByteArray,
+    onCancel: () -> Unit,
+    onNew: () -> Unit,
+    onLinked: (secret: ByteArray, step: Long) -> String?,
+) {
+    var entry by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Use your Octavia entry") },
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            ) {
+                Text(
+                    "Your authenticator already has a Octavia entry. Type the code it shows now. No new entry is added.",
+                    textAlign = TextAlign.Center,
+                )
+                message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
+                PinDots(entry.length, 6)
+                PinPad(
+                    onDigit = {
+                        if (entry.length < 6) { entry += it; message = null }
+                        if (entry.length == 6) {
+                            val step = Totp.matchStep(secret, entry, System.currentTimeMillis() / 1000)
+                            message = if (step != null) onLinked(secret, step)
+                            else "That code didn't match this phone's Octavia entry. Try the newest code, or tap New entry instead if you deleted it."
+                            entry = ""
+                        }
+                    },
+                    onDelete = { entry = entry.dropLast(1) },
+                    onEnter = {},
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onNew) { Text("New entry instead") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
+}
+
+/** Shown once: the backup codes for when the authenticator isn't to hand. */
+@Composable
+private fun BackupCodesDialog(codes: List<String>, onDone: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text("Save your backup codes") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text("If you lose your authenticator, each of these works once instead of a code. They're shown only now.")
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(
+                        codes.chunked(2).joinToString("\n") { it.joinToString("     ") },
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Text(
+                    "Keep them somewhere other than this phone, like paper or a password manager.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDone) { Text("I've saved them") } },
+        dismissButton = {
+            TextButton(onClick = {
+                val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Octavia backup codes", codes.joinToString("\n")))
+            }) { Text("Copy") }
+        },
     )
 }
 

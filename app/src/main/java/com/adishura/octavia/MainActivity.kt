@@ -99,6 +99,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         stoppedAt = SystemClock.elapsedRealtime()
+        // Leaving Octavia ends the 30-second window: the next major action asks again.
+        if (::settings.isInitialized) settings.endGuardGrace()
     }
 
     override fun onStart() {
@@ -158,7 +160,7 @@ class MainActivity : ComponentActivity() {
                 Surface {
                     var token by remember { mutableStateOf(store.token) }
                     signOut = {
-                        store.token = null; token = null; settings.clearLock(); settings.removeCover(); locked.value = false
+                        store.token = null; token = null; settings.clearLock(); settings.clearGuard(); settings.removeCover(); locked.value = false
                         Http.clearCache()
                     }
                     var expired by remember { mutableStateOf(false) }

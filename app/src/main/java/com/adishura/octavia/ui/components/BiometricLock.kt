@@ -33,12 +33,12 @@ object BiometricLock {
      * Shows the system prompt. [onResult] gets true on success; false with a message on an
      * error, or false with null when the person just closed the prompt.
      */
-    fun prompt(context: Context, subtitle: String, onResult: (Boolean, String?) -> Unit): CancellationSignal? {
+    fun prompt(context: Context, subtitle: String, title: String = "Unlock Octavia", onResult: (Boolean, String?) -> Unit): CancellationSignal? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) { onResult(false, "Needs Android 11 or newer"); return null }
         val activity = context.findActivity() ?: run { onResult(false, null); return null }
         val cancel = CancellationSignal()
         val prompt = BiometricPrompt.Builder(activity)
-            .setTitle("Unlock Octavia")
+            .setTitle(title)
             .setSubtitle(subtitle)
             .setAllowedAuthenticators(ALLOWED)
             .setConfirmationRequired(false)

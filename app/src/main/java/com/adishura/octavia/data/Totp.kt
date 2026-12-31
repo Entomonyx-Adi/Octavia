@@ -40,10 +40,23 @@ object Totp {
     }
 
     /** Accepts the current code and its neighbours (±30 s) to allow for a slightly wrong clock. */
-    fun verify(secret: ByteArray, entered: String, nowSeconds: Long, window: Int = 1): Boolean {
-        if (entered.length != 6 || !entered.all { it.isDigit() }) return false
-        return (-window..window).any { java.security.MessageDigest.isEqual(code(secret, nowSeconds + it * 30L).toByteArray(), entered.toByteArray()) }
+    fun verify(secret: ByteArray, entered: String, nowSeconds: Long, window: Int = 1): Boolean =
+        matchStep(secret, entered, nowSeconds, window) != null
+
+    /**
+     * The 30-second step [entered] belongs to, or null if it matches none near [nowSeconds].
+     * Callers remember the last step used so a code can't be used twice.
+     */
+    fun matchStep(secret: ByteArray, entered: String, nowSeconds: Long, window: Int = 1): Long? {
+        if (entered.length != 6 || !entered.all { it.isDigit() }) return null
+        val now = nowSeconds / 30
+        return (-window..window).map { now + it }.firstOrNull { step ->
+            java.security.MessageDigest.isEqual(code(secret, step * 30).toByteArray(), entered.toByteArray())
+        }
     }
+
+    /** True if [step] is newer than the last one used ([lastUsed] is -1 when none). Pure, unit-tested. */
+    fun isFresh(step: Long, lastUsed: Long): Boolean = step > lastUsed
 
     /** otpauth:// link that authenticator apps read from the QR code. */
     fun uri(secretBase32: String, account: String, issuer: String = "Octavia"): String {

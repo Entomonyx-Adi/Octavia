@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Entomonyx-Adi/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20XIV-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC XIV"></a>
+  <a href="https://github.com/Entomonyx-Adi/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20XV-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC XV"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-AAB6FF?style=flat-square&labelColor=1B1B1F&logo=android&logoColor=white" alt="Android 8.0 or newer">
   <img src="https://img.shields.io/badge/Material-You-C59BFF?style=flat-square&labelColor=1B1B1F&logo=materialdesign&logoColor=white" alt="Material You">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-A0A0A8?style=flat-square&labelColor=1B1B1F" alt="Apache 2.0 licence"></a>
@@ -63,7 +63,7 @@ It was built from scratch in Kotlin with stability first: it keeps working offli
 | Repository settings | Description, website, topics, rename, visibility, archive, delete |
 | File viewer | Code with line numbers, Markdown, images and SVG, copy |
 | Profile | Any user's profile, chart and repositories |
-| Settings | Zoom, colours, app lock (PIN, authenticator, fingerprint or face), sign out |
+| Settings | Appearance, Home, Security (app lock, confirm major actions, signed-in apps), Account, About |
 
 </details>
 
@@ -111,9 +111,9 @@ Each attached file shows its size, download count and SHA-256 checksum.
 |:--|:--|
 | Side rail | On wide screens the tabs move to a rail on the left |
 | Readable columns | Content stays in a centred column instead of stretching across the screen |
-| Zoom | **Settings → Zoom** slider: 100% to 175%. Text, buttons and READMEs grow together. 150% suits most panels. |
-| Colours | **Settings → Colours**: wallpaper colours, or Octavia's indigo on panels without them |
-| App lock | **Settings → App lock**: PIN, authenticator app (Stratum, Aegis…), or fingerprint or face (Android 11+). Locks again every time, or after 5, 10, 15, 30 or 60 minutes closed. |
+| Zoom | **Settings → Appearance → Zoom** slider: 100% to 175%. Text, buttons and READMEs grow together. 150% suits most panels. |
+| Colours | **Settings → Appearance → Colours**: wallpaper colours, or Octavia's indigo on panels without them |
+| App lock | **Settings → Security → App lock**: PIN, authenticator app (Stratum, Aegis…), or fingerprint or face (Android 11+). Locks again every time, or after 5, 10, 15, 30 or 60 minutes closed. |
 
 Tested target: Android 13 interactive panels (for example Z-7500). Works anywhere Octavia installs.
 
@@ -140,6 +140,24 @@ Tested target: Android 13 interactive panels (for example Z-7500). Works anywher
 </details>
 
 <details>
+<summary><b>Confirming major actions</b></summary>
+
+Turn it on in **Settings → Security → Confirm major actions**. It is off by default.
+
+| Topic | Details |
+|:--|:--|
+| Asks before | Renaming, archiving, changing visibility of or deleting a repository, and deleting a release or one of its files |
+| Methods | Authenticator code (Aegis, Stratum, 2FAS or any 2FA app), fingerprint or face (Android 11+), or both |
+| Linking | Tap **Open in authenticator app**, or scan the QR code from another device. An Octavia entry you already have is reused. |
+| Backup codes | 8 one-time codes, shown once. Keep them somewhere other than your phone. |
+| 30-second window | One confirmation covers the next 30 seconds and ends when you leave Octavia |
+| Turning it off | Needs a confirmation first. Signing out clears it. |
+
+This protects Octavia on this phone. Also turn on two-factor sign-in on GitHub to protect your account itself.
+
+</details>
+
+<details>
 <summary><b>What the token can do</b></summary>
 
 | Permission | Why |
@@ -159,8 +177,9 @@ The token is encrypted on your phone with the Android Keystore and is only ever 
 | Permission | Why |
 |:--|:--|
 | Network | To talk to GitHub |
+| Biometric | Only if you choose fingerprint or face. Android shows the prompt; Octavia never sees your fingerprint or face. |
 
-That is the only one. No camera, contacts or location. Octavia never reads your storage on its own: it only sees files you pick, share or drop on it.
+Nothing else: no camera, contacts or location. Octavia never reads your storage on its own: it only sees files you pick, share or drop on it.
 
 </details>
 
@@ -210,7 +229,7 @@ Your GitHub password is never typed into Octavia. There are two ways in:
 | Extra permissions | For a token, also tick `user:follow` to follow people, `delete_repo` to delete repositories, and `workflow` to upload files into `.github/workflows`. Sign in with GitHub asks for these by itself. |
 | Where the token lives | Encrypted on your phone with a key in the Android Keystore, and sent only to GitHub |
 | Signing out | **Settings → Account → Sign out** removes the token from the phone |
-| Revoking access | On GitHub: **Settings → Applications** (Sign in with GitHub) or **Settings → Developer settings → Personal access tokens** (token) |
+| Revoking access | **Settings → Security → Signed-in apps** opens the right page. On GitHub: **Settings → Applications** (Sign in with GitHub) or **Settings → Developer settings → Personal access tokens** (token) |
 | "Your session expired" | The token expired or was revoked. Sign in again |
 
 </details>
@@ -301,6 +320,7 @@ Keep a private backup of the keystore and its password: without them, existing i
 
 | Release | Title | Date |
 |:--|:--|:--|
+| RC XV | Anchor | 31 Dec 2026 |
 | RC XIV | Ink | 30 Dec 2026 |
 | RC XIII | Tide | 30 Dec 2026 |
 | RC XII | Current | 29 Dec 2026 |

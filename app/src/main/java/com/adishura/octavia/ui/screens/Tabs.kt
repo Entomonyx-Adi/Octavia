@@ -1,5 +1,13 @@
 package com.adishura.octavia.ui.screens
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.background
 import com.adishura.octavia.data.MAX_QUERY
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -33,9 +41,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -86,11 +91,25 @@ private fun TabScaffold(
         contentWindowInsets = WindowInsets(0),
         floatingActionButton = fab,
         topBar = {
-            TopAppBar(
-                title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-                actions = { actions() },
-                scrollBehavior = scroll,
+            // The bar's colour spans the screen; its title and buttons line up with the centred content
+            // below (readable width), and the title starts where the cards' text does (20 dp).
+            val scrolled = scroll.state.overlappedFraction > 0.01f
+            val barColour by androidx.compose.animation.animateColorAsState(
+                if (scrolled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface,
+                label = "bar colour",
             )
+            Box(Modifier.fillMaxWidth().background(barColour)) {
+                TopAppBar(
+                    title = { Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp)) },
+                    actions = { actions() },
+                    scrollBehavior = scroll,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    ),
+                    modifier = Modifier.readable(),
+                )
+            }
         },
     ) { pad ->
         PullToRefreshBox(
@@ -267,15 +286,7 @@ fun SearchTab(onRepo: (Repo) -> Unit, onUser: (String) -> Unit) {
                 keyboardActions = KeyboardActions(onSearch = { query = text.trim() }),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(16.dp)) {
-                listOf("Repositories", "People").forEachIndexed { i, label ->
-                    SegmentedButton(
-                        selected = mode == i,
-                        onClick = { mode = i },
-                        shape = SegmentedButtonDefaults.itemShape(i, 2),
-                    ) { Text(label) }
-                }
-            }
+            SearchModeSwitch(mode, { mode = it }, Modifier.fillMaxWidth().padding(16.dp))
             when {
                 query.isBlank() -> EmptyView("Type something and press search")
                 mode == 0 -> RepoResults(query, reload, onRepo)
@@ -310,6 +321,64 @@ private fun UserResults(query: String, reload: Int, onUser: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), state = list) {
         pagedItems(state, pager, { it.login }, "No people found") { u ->
             ListRow(u.login, u.type, leading = { Avatar(u.avatarUrl, 40) }) { onUser(u.login) }
+        }
+    }
+}
+
+/**
+ * Repositories / People: one pill with a tinted highlight that slides to the chosen side.
+ * Icons and labels only, no check marks or dividers.
+ */
+@Composable
+private fun SearchModeSwitch(mode: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val options = listOf(
+        "Repositories" to androidx.compose.ui.res.painterResource(com.adishura.octavia.R.drawable.ic_repo),
+        "People" to androidx.compose.ui.graphics.vector.rememberVectorPainter(com.adishura.octavia.ui.components.OctaviaIcons.People),
+    )
+    val slide by androidx.compose.animation.core.animateFloatAsState(
+        mode.toFloat(),
+        androidx.compose.animation.core.spring(dampingRatio = 0.75f, stiffness = 500f),
+        label = "switch",
+    )
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier
+            .height(52.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(4.dp)
+            .selectableGroup(),
+    ) {
+        val half = maxWidth / 2
+        // The highlight, under the labels.
+        Box(
+            Modifier
+                .offset(x = half * slide)
+                .width(half)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+        )
+        Row(Modifier.fillMaxSize()) {
+            options.forEachIndexed { i, (label, icon) ->
+                val on = mode == i
+                val tint by androidx.compose.animation.animateColorAsState(
+                    if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    label = "tint",
+                )
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .selectable(selected = on, role = androidx.compose.ui.semantics.Role.RadioButton) { onChange(i) },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(label, color = tint, style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
     }
 }

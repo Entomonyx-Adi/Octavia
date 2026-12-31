@@ -1,5 +1,7 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.ui.components.GuardPrompt
+import com.adishura.octavia.ui.components.rememberGuard
 import androidx.compose.runtime.mutableIntStateOf
 import com.adishura.octavia.data.MAX_TOPICS_TEXT
 import com.adishura.octavia.data.MAX_WEBSITE
@@ -222,6 +224,7 @@ fun RepoSettingsScreen(
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<String?>(null) }
+    val guard = rememberGuard()
     var deleteTyped by remember { mutableStateOf("") }
 
     LaunchedEffect(repo) {
@@ -358,12 +361,13 @@ fun RepoSettingsScreen(
             }
 
             // ---- confirmations
+            GuardPrompt(guard)
             when (confirm) {
                 "rename" -> {
                     val final = normalizeRepoName(newName)
                     ConfirmDialog("Rename to $final?", "Links to ${r.name} keep working: GitHub redirects them.", "Rename", { confirm = null }) {
                         confirm = null
-                        act("Renamed", { gh.updateRepo(owner, r.name, newName = final) }) { onRenamed(final) }
+                        guard.confirm("Rename ${r.name} to $final") { act("Renamed", { gh.updateRepo(owner, r.name, newName = final) }) { onRenamed(final) } }
                     }
                 }
                 "visibility" -> ConfirmDialog(
@@ -373,7 +377,9 @@ fun RepoSettingsScreen(
                     if (r.private) "Make public" else "Make private", { confirm = null },
                 ) {
                     confirm = null
-                    act("Visibility changed", { gh.updateRepo(owner, r.name, private = !r.private) })
+                    guard.confirm(if (r.private) "Make ${r.name} public" else "Make ${r.name} private") {
+                        act("Visibility changed", { gh.updateRepo(owner, r.name, private = !r.private) })
+                    }
                 }
                 "archive" -> ConfirmDialog(
                     if (r.archived) "Unarchive ${r.name}?" else "Archive ${r.name}?",
@@ -381,7 +387,9 @@ fun RepoSettingsScreen(
                     if (r.archived) "Unarchive" else "Archive", { confirm = null },
                 ) {
                     confirm = null
-                    act(if (r.archived) "Unarchived" else "Archived", { gh.updateRepo(owner, r.name, archived = !r.archived) })
+                    guard.confirm(if (r.archived) "Unarchive ${r.name}" else "Archive ${r.name}") {
+                        act(if (r.archived) "Unarchived" else "Archived", { gh.updateRepo(owner, r.name, archived = !r.archived) })
+                    }
                 }
                 "delete" -> {
                     val full = "${r.owner.login}/${r.name}"
@@ -402,7 +410,7 @@ fun RepoSettingsScreen(
                         },
                         confirmButton = {
                             TextButton(
-                                onClick = { confirm = null; act("Deleted", { gh.deleteRepo(owner, r.name) }) { onDeleted() } },
+                                onClick = { confirm = null; guard.confirm("Delete $full for good") { act("Deleted", { gh.deleteRepo(owner, r.name) }) { onDeleted() } } },
                                 enabled = deleteTyped.trim() == full,
                             ) { Text("Delete for good", color = if (deleteTyped.trim() == full) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline) }
                         },
