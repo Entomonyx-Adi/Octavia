@@ -22,7 +22,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
-| RC XV | Anchor | 31 Dec 2026 | Confirm major actions, redesigned Settings, About page |
+| RC XV | Anchor | 1 Jan 2027 | Confirm major actions, redesigned Settings, About page |
 | RC XIV | Ink | 30 Dec 2026 | New tentacle icon |
 | RC XIII | Tide | 30 Dec 2026 | Fingerprint or face lock, spacing, clearer connection errors |
 | RC XII | Current | 29 Dec 2026 | Commits, branches, issues and pull requests, swipeable tabs |
@@ -40,7 +40,7 @@
 
 ## RC XV · Anchor
 
-*31 December 2026*
+*1 January 2027*
 
 **Added**
 - **Confirm major actions** (Settings → Security). Before you rename, archive, change the visibility of or delete a repository, or delete a release or one of its files, Octavia asks you to confirm. Choose an authenticator code, your fingerprint or face, or both (fingerprint first, then a code). Off by default.
