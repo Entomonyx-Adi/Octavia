@@ -321,7 +321,7 @@ Keep a private backup of the keystore and its password: without them, existing i
 
 | Release | Title | Date |
 |:--|:--|:--|
-| RC XV | Harbour | 1 Jan 2027 |
+| RC XV | Sepia | 1 Jan 2027 |
 | RC XIV | Ink | 30 Dec 2026 |
 | RC XIII | Tide | 30 Dec 2026 |
 | RC XII | Current | 29 Dec 2026 |
