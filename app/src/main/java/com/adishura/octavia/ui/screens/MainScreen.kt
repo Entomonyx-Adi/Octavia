@@ -61,12 +61,13 @@ fun MainScreen(
     onNewRepo: () -> Unit = {},
     onSettings: () -> Unit = {},
     onPeople: (String, Boolean) -> Unit = { _, _ -> },
+    onProgress: (com.adishura.octavia.data.Transfers.Kind) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val content: @Composable () -> Unit = {
         TabSwitch(tab) { t ->
             when (t) {
-                0 -> HomeTab(onRepo, onSettings, onPeople)
+                0 -> HomeTab(onRepo, onSettings, onPeople, onProgress)
                 1 -> ReposTab(onRepo, onNewRepo)
                 2 -> StarsTab(onRepo)
                 3 -> InboxTab(onRepoName, onIssue, onCommit, onRelease)

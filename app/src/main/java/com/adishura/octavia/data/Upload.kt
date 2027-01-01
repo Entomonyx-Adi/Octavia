@@ -75,7 +75,7 @@ class StreamingUploadBody(
     private val message: String,
     private val branch: String,
     private val sha: String?,
-    private val onProgress: (Float) -> Unit,
+    private val onProgress: (Long, Long) -> Unit,
 ) : RequestBody() {
     override fun contentType(): MediaType = "application/json".toMediaType()
     override fun contentLength(): Long = -1
@@ -107,7 +107,7 @@ class StreamingUploadBody(
                 sent += n
                 if (sent > MAX_UPLOAD_BYTES) throw IOException("File is larger than 25 MB")
                 b64.write(buf, 0, n)
-                if (totalBytes > 0) onProgress((sent.toFloat() / totalBytes).coerceAtMost(1f))
+                onProgress(sent, totalBytes)
             }
             b64.close()
         }
@@ -120,7 +120,7 @@ class StreamingRawBody(
     private val open: () -> java.io.InputStream,
     private val length: Long,
     private val type: String,
-    private val onProgress: (Float) -> Unit,
+    private val onProgress: (Long, Long) -> Unit,
 ) : RequestBody() {
     override fun contentType(): MediaType = type.toMediaType()
     override fun contentLength(): Long = length
@@ -134,7 +134,7 @@ class StreamingRawBody(
                 if (n < 0) break
                 sink.write(buf, 0, n)
                 sent += n
-                if (length > 0) onProgress((sent.toFloat() / length).coerceAtMost(1f))
+                onProgress(sent, length)
             }
         }
     }

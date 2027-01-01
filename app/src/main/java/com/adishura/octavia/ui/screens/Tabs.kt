@@ -70,6 +70,7 @@ import com.adishura.octavia.ui.components.ListRow
 import com.adishura.octavia.ui.components.Load
 import com.adishura.octavia.ui.components.LoadView
 import com.adishura.octavia.ui.components.LocalGitHub
+import com.adishura.octavia.ui.components.ProgressButton
 import com.adishura.octavia.ui.components.RepoCard
 import com.adishura.octavia.ui.components.ago
 import com.adishura.octavia.ui.components.pagedItems
@@ -110,7 +111,12 @@ private fun TabScaffold(
 }
 
 @Composable
-fun HomeTab(onRepo: (Repo) -> Unit, onSettings: () -> Unit, onPeople: (String, Boolean) -> Unit = { _, _ -> }) {
+fun HomeTab(
+    onRepo: (Repo) -> Unit,
+    onSettings: () -> Unit,
+    onPeople: (String, Boolean) -> Unit = { _, _ -> },
+    onProgress: (com.adishura.octavia.data.Transfers.Kind) -> Unit = {},
+) {
     val gh = LocalGitHub.current
     var reload by rememberSaveable { mutableIntStateOf(0) }
     val me = rememberLoad("me", reload) { gh.me() }
@@ -126,6 +132,7 @@ fun HomeTab(onRepo: (Repo) -> Unit, onSettings: () -> Unit, onPeople: (String, B
         title = "Octavia",
         onRefresh = { reload++ },
         actions = {
+            ProgressButton(onProgress)
             IconButton(onClick = onSettings) {
                 Icon(androidx.compose.material.icons.Icons.Filled.Settings, "Settings")
             }

@@ -23,7 +23,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
-| RC XVI | Nautilus | 1 Jan 2027 | Private images and files, inbox links, 13 fixes |
+| RC XVI | Nautilus | 1 Jan 2027 | Progress page, private images and files, 13 fixes |
 | RC XV | Sepia | 1 Jan 2027 | Confirm major actions, redesigned Settings, About page |
 | RC XIV | Ink | 30 Dec 2026 | New tentacle icon |
 | RC XIII | Tide | 30 Dec 2026 | Fingerprint or face lock, spacing, clearer connection errors |
@@ -45,18 +45,20 @@
 *1 January 2027*
 
 **Added**
+- **Progress**: a button with up and down arrows beside Settings on Home leads to **Uploads** and **Downloads**, each on its own page with a progress bar, speed, time left and any error for every file. A ring shows on the button while something runs.
+- **Uploads carry on** when you hide their sheet, so you can keep using Octavia. Keep the app open until they finish.
 - **Save any file**: a download button on every file page saves the file to this device, including images and files too large to preview.
 - **Delete files**: a delete button on the file page, in repositories you can write to. It becomes a new commit, can be undone from **Deleted files**, and asks for Confirm major actions when that is on.
 
 **Changed**
 - **Octavia's logo** keeps its own indigo colours on the sign-in, lock and About screens and the side rail, instead of following the wallpaper.
-- **Release files** are saved by Octavia to this device, with a small bar that shows progress and can cancel. Android 10 and newer save to Downloads; older versions ask where. No storage permission needed.
+- **Release files** are saved by Octavia to this device, with a small bar that shows progress, can cancel and opens Progress. Android 10 and newer save to Downloads; older versions ask where. No storage permission needed.
 
 **Fixed**
 - **Inbox opens the right page**: tapping a notification opens its issue, pull request, commit or release instead of the repository. Its unread dot goes at once. Discussions and workflow runs still open the repository.
 - **Files of private releases and drafts** can be saved. They used to open in the browser, which showed "Not found" unless you were signed in there too.
 - **Images in private repositories** now show in READMEs, Markdown files, release notes and issues, including pictures pasted into issues and comments.
-- **Back during an upload** no longer hides the progress sheet and leaves the screen stuck.
+- **Back during an upload** no longer leaves the screen stuck. It hides the sheet and the upload carries on.
 - **Retry on the file page** now works, and images that fail to load get a message and a Retry button.
 - **Mark all as read** says so when it doesn't work.
 - **Links between files** in READMEs and Markdown files open the file's page on GitHub instead of its raw text.

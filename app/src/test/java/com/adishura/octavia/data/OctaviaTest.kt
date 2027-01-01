@@ -424,4 +424,29 @@ class OctaviaTest {
     @Test fun photoOrientation() {
         assertEquals(0 to false, exifTurn(1)); assertEquals(90 to false, exifTurn(6)); assertEquals(270 to false, exifTurn(8)); assertEquals(180 to false, exifTurn(3)); assertEquals(0 to true, exifTurn(2))
     }
+
+    @Test fun speedIsSteadyAndDropsWhenStalled() {
+        val m = SpeedMeter(3_000)
+        assertEquals(0L, m.sample(0, 0))
+        assertEquals(1000L, m.sample(1_000, 1_000))
+        assertEquals(1500L, m.sample(2_000, 3_000))
+        for (t in 3..8) m.sample(t * 1_000L, 3_000)
+        assertEquals(0L, m.sample(9_000, 3_000))
+        // A retried request starts again from zero and must not show a negative speed.
+        assertEquals(0L, m.sample(10_000, 100))
+        assertEquals(200L, m.sample(11_000, 300))
+    }
+
+    @Test fun timeLeftReads() {
+        assertEquals("45 s left", com.adishura.octavia.ui.screens.timeLeft(45))
+        assertEquals("2 min left", com.adishura.octavia.ui.screens.timeLeft(61))
+        assertEquals("1 h 5 min left", com.adishura.octavia.ui.screens.timeLeft(3_900))
+    }
+
+    @Test fun overallProgressNeedsEverySize() {
+        fun item(done: Long, total: Long) = Transfers.Item(1, Transfers.Kind.Upload, "a", "b", total, done, state = Transfers.State.Running)
+        assertEquals(0.25f, com.adishura.octavia.ui.components.transferProgress(listOf(item(50, 100), item(0, 100)))!!, 0.001f)
+        assertNull(com.adishura.octavia.ui.components.transferProgress(listOf(item(50, 100), item(5, -1))))
+        assertNull(com.adishura.octavia.ui.components.transferProgress(emptyList()))
+    }
 }

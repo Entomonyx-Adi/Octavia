@@ -1,7 +1,10 @@
 package com.adishura.octavia
 
-import com.adishura.octavia.ui.components.DownloadPill
-import com.adishura.octavia.data.Downloads
+import com.adishura.octavia.ui.components.TransferPill
+import com.adishura.octavia.ui.screens.ProgressScreen
+import com.adishura.octavia.data.Transfers
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.window.DialogWindowProvider
@@ -101,7 +104,7 @@ class MainActivity : ComponentActivity() {
     /** Forgets saved pages and pictures, so the next person can't see private ones. */
     @OptIn(coil.annotation.ExperimentalCoilApi::class)
     private fun clearSaved() {
-        Downloads.cancelAll()
+        Transfers.cancelAll()
         Http.clearCache()
         val images = coil.Coil.imageLoader(this)
         images.memoryCache?.clear()
@@ -207,8 +210,10 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         CompositionLocalProvider(LocalGitHub provides gh) {
+                            val nav = rememberNavController()
                             Box(Modifier.fillMaxSize()) {
                                 OctaviaNav(
+                                    nav = nav,
                                     token = current,
                                     shared = shared.value,
                                     clearShared = { shared.value = emptyList() },
@@ -218,7 +223,11 @@ class MainActivity : ComponentActivity() {
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    DownloadPill()
+                                    val page by nav.currentBackStackEntryAsState()
+                                    TransferPill(
+                                        visible = page?.destination?.route != PROGRESS_ROUTE, // it shows the same and more
+                                        onOpen = { nav.openProgress(it) },
+                                    )
                                     OfflinePill(gh)
                                 }
                             }
@@ -317,14 +326,17 @@ private fun CrashDialog(text: String, onDismiss: () -> Unit) {
     )
 }
 
+private const val PROGRESS_ROUTE = "progress/{kind}"
+private fun NavHostController.openProgress(kind: Transfers.Kind) = navigate("progress/${kind.name}") { launchSingleTop = true }
+
 @Composable
 private fun OctaviaNav(
+    nav: NavHostController,
     token: String,
     shared: List<Uri>,
     clearShared: () -> Unit,
     onSignOut: () -> Unit,
 ) {
-    val nav = rememberNavController()
     // A share arrived: ask which repository it goes to.
     LaunchedEffect(shared) {
         if (shared.isNotEmpty()) nav.navigate("pick") { launchSingleTop = true }
@@ -357,6 +369,13 @@ private fun OctaviaNav(
                 onNewRepo = { nav.navigate("newRepo") },
                 onSettings = { nav.navigate("settings") },
                 onPeople = ::people,
+                onProgress = { nav.openProgress(it) },
+            )
+        }
+        composable(PROGRESS_ROUTE) { b ->
+            ProgressScreen(
+                if (b.arguments?.getString("kind") == Transfers.Kind.Upload.name) Transfers.Kind.Upload else Transfers.Kind.Download,
+                onBack = ::back,
             )
         }
         composable("settings") {

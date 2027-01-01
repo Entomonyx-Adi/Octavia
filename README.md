@@ -128,6 +128,7 @@ Tested target: Android 13 interactive panels (for example Z-7500). Works anywher
 | Edit details | Repository **⋮ → Settings → Details**: description, website, topics |
 | Rename, visibility, archive | Repository **⋮ → Settings**, each with a confirm step |
 | Delete | **Settings → Danger zone**: type the full name to confirm. Needs a token with `delete_repo`; archive is offered first. |
+| Progress | The arrows beside **Settings** on Home lead to **Uploads** and **Downloads**: progress, speed and time left of each file since Octavia was opened. |
 | Delete a file | Open the file and tap **Delete**. It becomes a new commit and can be restored. |
 | Restore a deleted file | Repository **⋮ → Deleted files**: files deleted in the last 50 commits. Tap one to put it back as a new commit. |
 | Forks | Repository **⋮ → Forks** lists everyone who forked it, newest first. |

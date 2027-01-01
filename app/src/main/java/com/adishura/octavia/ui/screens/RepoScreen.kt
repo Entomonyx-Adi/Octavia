@@ -322,8 +322,8 @@ fun RepoScreen(
     }
     UploadSheet(
         vm = uploads,
-        onUpload = { uploads.start(gh, resolver) },
-        onRetry = { uploads.retryFailed(gh, resolver) },
+        onUpload = { uploads.start(gh, context) },
+        onRetry = { uploads.retryFailed(gh, context) },
     )
 }
 

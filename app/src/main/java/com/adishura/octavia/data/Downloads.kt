@@ -14,11 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -29,63 +25,38 @@ import java.io.IOException
  * older versions ask where, which keeps Octavia free of the storage permission.
  */
 object Downloads {
-    /** [progress] is 0..1, or null while the size isn't known. */
-    data class Item(val id: Int, val name: String, val progress: Float? = null)
-
     /** True where files go to Downloads without asking. */
     val direct get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val jobs = HashMap<Int, Job>()
-    private var nextId = 0
-    private val _active = MutableStateFlow<List<Item>>(emptyList())
-    val active: StateFlow<List<Item>> = _active
 
     /** Starts saving [url] as [name]. [to] is the place picked on Android 9 and older. Main thread only. */
     fun start(context: Context, gh: GitHub, url: String, name: String, to: Uri? = null) {
         val app = context.applicationContext
-        val id = nextId++
+        var id = 0
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
+                Transfers.begin(id)
                 withContext(Dispatchers.IO) { save(app, gh, url, safeFileName(name), to, id) }
+                Transfers.finish(id)
                 Toast.makeText(app, if (to == null) "Saved $name to Downloads" else "Saved $name", Toast.LENGTH_LONG).show()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Transfers.finish(id, friendly(e))
                 Toast.makeText(app, "Couldn't save $name. ${friendly(e)}", Toast.LENGTH_LONG).show()
-            } finally {
-                jobs.remove(id)
-                _active.update { l -> l.filter { it.id != id } }
             }
         }
-        jobs[id] = job
-        _active.update { it + Item(id, name) }
+        id = Transfers.add(Transfers.Kind.Download, name, if (to == null) "To Downloads" else "To the folder you picked", -1) { job.cancel() }
         job.start()
     }
-
-    fun cancel(id: Int) {
-        jobs[id]?.cancel()
-        _active.update { l -> l.filter { it.id != id } }
-    }
-
-    /** On sign-out: nothing more may be fetched with the old token. */
-    fun cancelAll() = jobs.keys.toList().forEach(::cancel)
 
     private suspend fun save(context: Context, gh: GitHub, url: String, name: String, to: Uri?, id: Int) {
         val resolver = context.contentResolver
         val target = to ?: create(context, name)
         try {
             val out = resolver.openOutputStream(target) ?: throw GitHubException(0, "The file couldn't be created.")
-            var shown = -1
-            out.use { stream ->
-                gh.download(url, stream) { done, total ->
-                    val percent = if (total > 0) (done * 100 / total).toInt().coerceAtMost(100) else -1
-                    if (percent != shown) {
-                        shown = percent
-                        _active.update { l -> l.map { if (it.id == id) it.copy(progress = if (percent < 0) null else percent / 100f) else it } }
-                    }
-                }
-            }
+            out.use { stream -> gh.download(url, stream) { done, total -> Transfers.progress(id, done, total) } }
             if (to == null) finish(context, target)
         } catch (e: Throwable) {
             // Never leave half a file behind, whether it failed or was cancelled.

@@ -276,7 +276,7 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
         }
     }
 
-    UploadSheet(uploads, onUpload = { uploads.start(gh, context.contentResolver) }, onRetry = { uploads.retryFailed(gh, context.contentResolver) })
+    UploadSheet(uploads, onUpload = { uploads.start(gh, context) }, onRetry = { uploads.retryFailed(gh, context) })
 
     val rel = r
     when {

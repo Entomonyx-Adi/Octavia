@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.adishura.octavia.data.Downloads
+import com.adishura.octavia.data.Transfers
 
 /** Saves a file to this device: save(url, name). Downloads on Android 10 and newer, otherwise it asks where. */
 @Composable
@@ -59,34 +61,39 @@ fun rememberSave(): (url: String, name: String) -> Unit {
     }
 }
 
-/** "Saving Octavia.apk · 45%" with a cancel button, shown over every screen while files are being saved. */
+/** "Saving Octavia.apk · 45%", shown over every screen while files are on their way. Tap it for the speed. */
 @Composable
-fun DownloadPill(modifier: Modifier = Modifier) {
-    val active by Downloads.active.collectAsState()
+fun TransferPill(visible: Boolean, onOpen: (Transfers.Kind) -> Unit, modifier: Modifier = Modifier) {
+    val items by Transfers.items.collectAsState()
+    val active = items.filter { it.active }
+    // What is moving now comes before what waits.
+    val first = active.firstOrNull { it.state != Transfers.State.Waiting } ?: active.firstOrNull()
     // The last one stays on show while the pill slides away.
-    val last = remember { mutableStateOf<Downloads.Item?>(null) }
-    active.firstOrNull()?.let { last.value = it }
+    val last = remember { mutableStateOf<Transfers.Item?>(null) }
+    first?.let { last.value = it }
     AnimatedVisibility(
-        visible = active.isNotEmpty(),
+        visible = visible && first != null,
         enter = slideInVertically { it } + fadeIn(),
         exit = slideOutVertically { it } + fadeOut(),
         modifier = modifier,
     ) {
-        val item = active.firstOrNull() ?: last.value ?: return@AnimatedVisibility
+        val item = first ?: last.value ?: return@AnimatedVisibility
+        val download = item.kind == Transfers.Kind.Download
         Surface(
+            onClick = { onOpen(item.kind) },
             shape = CircleShape,
             color = MaterialTheme.colorScheme.inverseSurface,
             contentColor = MaterialTheme.colorScheme.inverseOnSurface,
             shadowElevation = 3.dp,
         ) {
-            Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                val p = item.progress
+            Row(Modifier.heightIn(min = 48.dp).padding(start = 16.dp, end = if (download) 0.dp else 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                val p = item.progress.takeIf { item.state != Transfers.State.Finishing }
                 val colour = MaterialTheme.colorScheme.inversePrimary
                 if (p == null) CircularProgressIndicator(Modifier.size(20.dp), color = colour, strokeWidth = 2.5.dp)
                 else CircularProgressIndicator(progress = { p }, modifier = Modifier.size(20.dp), color = colour, strokeWidth = 2.5.dp)
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "Saving ${item.name}",
+                    (if (download) "Saving " else "Uploading ") + item.name,
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 180.dp),
@@ -96,7 +103,7 @@ fun DownloadPill(modifier: Modifier = Modifier) {
                     (if (p != null) " · ${(p * 100).toInt()}%" else "") + (if (more > 0) " · +$more more" else ""),
                     style = MaterialTheme.typography.labelLarge, maxLines = 1,
                 )
-                IconButton(onClick = { Downloads.cancel(item.id) }) {
+                if (download) IconButton(onClick = { Transfers.cancel(item.id) }) {
                     Icon(Icons.Filled.Close, "Cancel saving ${item.name}", Modifier.size(20.dp))
                 }
             }

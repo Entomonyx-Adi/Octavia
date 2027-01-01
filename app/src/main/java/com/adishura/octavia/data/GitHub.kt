@@ -256,7 +256,7 @@ class GitHub(
         path: String,
         message: String,
         sha: String?,
-        onProgress: (Float) -> Unit,
+        onProgress: (Long, Long) -> Unit,
     ) {
         val body = StreamingUploadBody(resolver, file.uri, file.size, message, branch, sha, onProgress)
         call("/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}", method = "PUT", body = body, slow = true)

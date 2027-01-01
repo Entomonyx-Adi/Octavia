@@ -1,5 +1,15 @@
 package com.adishura.octavia.ui.upload
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineScope
+import com.adishura.octavia.ui.screens.RepoEvents
+import com.adishura.octavia.ui.screens.ReleaseEvents
+import com.adishura.octavia.data.Transfers
+import android.widget.Toast
+import android.content.Context
 import com.adishura.octavia.data.MAX_COMMIT_MESSAGE
 import android.content.ContentResolver
 import android.net.Uri
@@ -88,10 +98,17 @@ data class UploadState(
     val target: Target? = null,
     val message: String = "",
     val items: List<UploadItem> = emptyList(),
+    /** Which upload run the sheet follows; 0 before it starts. */
+    val run: Int = 0,
 )
 
+/** Uploads outlive the screen that started them, until Octavia closes or you sign out. */
+private val uploadScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+private val oneAtATime = Mutex()
+private var nextRun = 1
+
 /**
- * Runs uploads in the ViewModel scope so they keep going through rotation.
+ * What the upload sheet shows, kept through rotation.
  * Files go one by one, each as its own commit; a failure never touches the others.
  */
 class UploadViewModel : ViewModel() {
@@ -99,6 +116,7 @@ class UploadViewModel : ViewModel() {
     val state: StateFlow<UploadState> = _state
     private var job: Job? = null
     private var dropPermissions: DragAndDropPermissions? = null
+    private var cleared = false
     /** Set once the sheet closes after at least one successful upload, so the file list can reload. */
     val uploadedCount = MutableStateFlow(0)
 
@@ -151,62 +169,107 @@ class UploadViewModel : ViewModel() {
 
     fun setMessage(m: String) = _state.update { it.copy(message = m.take(MAX_COMMIT_MESSAGE)) }
 
-    fun start(gh: GitHub, resolver: ContentResolver) {
+    fun start(gh: GitHub, context: Context) {
         val s = _state.value
         if (s.phase != Phase.Review || s.items.none { it.status == ItemStatus.Ready }) return
-        _state.update { it.copy(phase = Phase.Uploading) }
-        job = viewModelScope.launch { runUploads(gh, resolver) }
+        launchRun(gh, context.applicationContext, recheck = false)
     }
 
-    fun retryFailed(gh: GitHub, resolver: ContentResolver) {
+    fun retryFailed(gh: GitHub, context: Context) {
         if (_state.value.phase != Phase.Finished) return
         _state.update { st ->
-            st.copy(phase = Phase.Uploading, items = st.items.map {
-                if (it.status is ItemStatus.Failed) it.copy(status = ItemStatus.Ready) else it
-            })
+            st.copy(items = st.items.map { if (it.status is ItemStatus.Failed) it.copy(status = ItemStatus.Ready) else it })
         }
-        job = viewModelScope.launch {
-            // Re-check failed items first: the earlier failure may have been the lookup.
-            val t = _state.value.target
-            if (t is Target.Folder) _state.value.items.forEachIndexed { i, item ->
-                if (item.status != ItemStatus.Ready) return@forEachIndexed
-                runCatching { gh.pathInfo(t.owner, t.repo, t.branch, repoPath(t.dir, item.file.name)) }
-                    .onSuccess { info -> setItem(i) { it.copy(existingSha = info?.takeIf { p -> p.first == "file" }?.second) } }
-            }
-            runUploads(gh, resolver)
-        }
+        launchRun(gh, context.applicationContext, recheck = true)
     }
 
-    private suspend fun runUploads(gh: GitHub, resolver: ContentResolver) {
+    /**
+     * Uploads the ready files outside this screen, so the sheet can be hidden and Octavia used meanwhile.
+     * While the sheet still shows this run it follows along; otherwise only the Progress page does.
+     */
+    private fun launchRun(gh: GitHub, app: Context, recheck: Boolean) {
+        val run = nextRun++
+        _state.update { it.copy(phase = Phase.Uploading, run = run) }
         val s = _state.value
-        s.items.forEachIndexed { i, item ->
-            if (item.status != ItemStatus.Ready) return@forEachIndexed
-            setItem(i) { it.copy(status = ItemStatus.Uploading(0f)) }
-            val progress: (Float) -> Unit = { p ->
-                setItem(i) { cur -> if (cur.status is ItemStatus.Uploading) cur.copy(status = ItemStatus.Uploading(p)) else cur }
-            }
-            val result = try {
-                when (val t = s.target) {
-                    is Target.Folder -> gh.uploadFile(
-                        resolver, item.file, t.owner, t.repo, t.branch,
-                        repoPath(t.dir, item.file.name),
-                        message = s.message.ifBlank { "Add ${item.file.name}" },
-                        sha = item.existingSha,
-                        onProgress = progress,
-                    )
-                    is Target.ReleaseAssets -> uploadAsset(gh, resolver, t, item, progress)
-                    null -> {}
+        val target = s.target ?: return
+        val drop = dropPermissions
+        dropPermissions = null // the run lets go of it
+        fun watched() = !cleared && _state.value.run == run
+        fun status(i: Int, st: ItemStatus) { if (watched()) setItem(i) { it.copy(status = st) } }
+
+        var ids = emptyMap<Int, Int>()
+        val started = uploadScope.launch(start = CoroutineStart.LAZY) {
+            var done = 0
+            var failed = 0
+            try {
+                // One file at a time: GitHub refuses two commits to a branch at once.
+                oneAtATime.withLock {
+                    for ((i, id) in ids) {
+                        var item = s.items[i]
+                        status(i, ItemStatus.Uploading(0f))
+                        Transfers.begin(id)
+                        try {
+                            // The earlier failure may have been the lookup, or come after GitHub saved the file.
+                            if (recheck && target is Target.Folder) {
+                                val info = gh.pathInfo(target.owner, target.repo, target.branch, repoPath(target.dir, item.file.name))
+                                item = item.copy(existingSha = info?.takeIf { it.first == "file" }?.second)
+                            }
+                            upload(gh, app.contentResolver, target, item, s.message) { sent, total ->
+                                Transfers.progress(id, sent, total)
+                                if (total > 0) status(i, ItemStatus.Uploading((sent.toFloat() / total).coerceAtMost(1f)))
+                            }
+                            done++
+                            Transfers.finish(id)
+                            status(i, ItemStatus.Done)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            failed++
+                            Transfers.finish(id, friendly(e))
+                            status(i, ItemStatus.Failed(friendly(e)))
+                        }
+                    }
                 }
-                ItemStatus.Done
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                ItemStatus.Failed(friendly(e))
+            } finally {
+                // Kept for "Retry failed".
+                if (failed > 0 && watched()) dropPermissions = drop else runCatching { drop?.release() }
             }
-            setItem(i) { it.copy(status = result) }
+            if (watched()) _state.update { it.copy(phase = Phase.Finished) }
+            else {
+                if (done > 0) { if (target is Target.ReleaseAssets) ReleaseEvents.changed() else RepoEvents.changed() }
+                val text = when {
+                    failed > 0 -> "$done uploaded, $failed failed. Open Progress on Home to see why."
+                    done == 1 -> "Uploaded ${s.items[ids.keys.first()].file.name}"
+                    else -> "Uploaded $done files to ${target.repo}"
+                }
+                Toast.makeText(app, text, Toast.LENGTH_LONG).show()
+            }
         }
-        _state.update { it.copy(phase = Phase.Finished) }
-        if (_state.value.items.none { it.status is ItemStatus.Failed }) releaseDrop()
+        val place = when (target) {
+            is Target.Folder -> "${target.repo} / ${target.dir.ifBlank { "(root)" }} · ${target.branch}"
+            is Target.ReleaseAssets -> "${target.repo} · release ${target.releaseName}"
+        }
+        val ready = s.items.indices.filter { s.items[it].status == ItemStatus.Ready }
+        // Added last to first, because the Progress page shows the newest on top.
+        val added = ready.reversed().associateWith { i ->
+            Transfers.add(Transfers.Kind.Upload, s.items[i].file.name, place, s.items[i].file.size) { started.cancel() }
+        }
+        ids = ready.associateWith { added.getValue(it) }
+        job = started
+        started.start()
+    }
+
+    private suspend fun upload(
+        gh: GitHub, resolver: ContentResolver, t: Target, item: UploadItem, message: String, progress: (Long, Long) -> Unit,
+    ) = when (t) {
+        is Target.Folder -> gh.uploadFile(
+            resolver, item.file, t.owner, t.repo, t.branch,
+            repoPath(t.dir, item.file.name),
+            message = message.ifBlank { "Add ${item.file.name}" },
+            sha = item.existingSha,
+            onProgress = progress,
+        )
+        is Target.ReleaseAssets -> uploadAsset(gh, resolver, t, item, progress)
     }
 
     private suspend fun uploadAsset(
@@ -214,7 +277,7 @@ class UploadViewModel : ViewModel() {
         resolver: ContentResolver,
         t: Target.ReleaseAssets,
         item: UploadItem,
-        progress: (Float) -> Unit,
+        progress: (Long, Long) -> Unit,
     ) = withContext(Dispatchers.IO) {
         // The uploads server needs the exact length; if Android doesn't know it, copy to a temp file first.
         var temp: java.io.File? = null
@@ -250,8 +313,14 @@ class UploadViewModel : ViewModel() {
         }
     }
 
+    /** Closes the sheet. A running upload carries on and shows on the Progress page. */
     fun dismiss() {
-        if (_state.value.phase == Phase.Uploading) return
+        if (_state.value.phase == Phase.Uploading) {
+            job = null
+            uploadedCount.update { it + 1 } // shared files are taken care of now
+            _state.value = UploadState()
+            return
+        }
         val done = _state.value.items.count { it.status == ItemStatus.Done }
         job?.cancel()
         releaseDrop()
@@ -268,7 +337,7 @@ class UploadViewModel : ViewModel() {
         dropPermissions = null
     }
 
-    override fun onCleared() = releaseDrop()
+    override fun onCleared() { cleared = true; releaseDrop() }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -276,15 +345,8 @@ class UploadViewModel : ViewModel() {
 fun UploadSheet(vm: UploadViewModel, onUpload: () -> Unit, onRetry: () -> Unit) {
     val s by vm.state.collectAsState()
     if (s.phase == Phase.Hidden) return
-    val sheet = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { s.phase != Phase.Uploading },
-    )
-    ModalBottomSheet(
-        onDismissRequest = vm::dismiss, sheetState = sheet,
-        // Back would hide the sheet while the upload still runs, leaving the screen blocked by nothing visible.
-        properties = androidx.compose.material3.ModalBottomSheetProperties(shouldDismissOnBackPress = s.phase != Phase.Uploading),
-    ) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = vm::dismiss, sheetState = sheet) {
         Column(Modifier.padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
             val ready = s.items.count { it.status == ItemStatus.Ready }
             val done = s.items.count { it.status == ItemStatus.Done }
@@ -313,7 +375,7 @@ fun UploadSheet(vm: UploadViewModel, onUpload: () -> Unit, onRetry: () -> Unit) 
             )
             Spacer(Modifier.size(16.dp))
             LazyColumn(Modifier.heightIn(max = 280.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(s.items, key = { it.file.uri.toString() }) { ItemRow(it) }
+                items(s.items, key = { it.file.uri.toString() }) { ItemRow(it, s.phase == Phase.Uploading) }
             }
             Spacer(Modifier.size(16.dp))
             if (s.phase == Phase.Review && s.target is Target.Folder) {
@@ -334,11 +396,15 @@ fun UploadSheet(vm: UploadViewModel, onUpload: () -> Unit, onRetry: () -> Unit) 
                             Text(if (ready == 1) "Upload" else "Upload $ready")
                         }
                     }
-                    Phase.Uploading -> Text(
-                        "Keep Octavia open until this finishes.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Phase.Uploading -> {
+                        Text(
+                            "You can hide this and carry on. Keep Octavia open until it finishes.",
+                            Modifier.weight(1f).align(Alignment.CenterVertically),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedButton(onClick = vm::dismiss) { Text("Hide") }
+                    }
                     Phase.Finished -> {
                         if (failed > 0) OutlinedButton(onClick = onRetry) { Text("Retry failed") }
                         Button(onClick = vm::dismiss) { Text("Done") }
@@ -351,7 +417,7 @@ fun UploadSheet(vm: UploadViewModel, onUpload: () -> Unit, onRetry: () -> Unit) 
 }
 
 @Composable
-private fun ItemRow(item: UploadItem) {
+private fun ItemRow(item: UploadItem, uploading: Boolean) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -364,7 +430,7 @@ private fun ItemRow(item: UploadItem) {
                 Text(item.file.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val (note, error) = when (val st = item.status) {
                     ItemStatus.Checking -> "Checking…" to false
-                    ItemStatus.Ready -> (if (item.existingSha != null) "Replaces the existing file" else "New") to false
+                    ItemStatus.Ready -> (if (uploading) "Waiting…" else if (item.existingSha != null) "Replaces the existing file" else "New") to false
                     is ItemStatus.Uploading -> (if (st.progress >= 1f) "Saving on GitHub…" else "${(st.progress * 100).toInt()}%") to false
                     ItemStatus.Done -> "Uploaded" to false
                     is ItemStatus.Failed -> st.message to true
