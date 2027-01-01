@@ -1,5 +1,7 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.data.inboxTarget
+import com.adishura.octavia.data.InboxTarget
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -117,7 +119,7 @@ fun HomeTab(onRepo: (Repo) -> Unit, onSettings: () -> Unit, onPeople: (String, B
         gh.contributions(login ?: throw IllegalStateException("Loading…"))
     }
     val repoVersion by RepoEvents.version.collectAsState()
-    val repos = rememberLoad("recent", reload, repoVersion) { gh.myRepos(1).take(8) }
+    val repos = rememberLoad("recent", reload, repoVersion) { gh.myRepos(1).distinctBy { it.id }.take(8) }
     var editCover by rememberSaveable { mutableStateOf(false) }
 
     TabScaffold(
@@ -162,7 +164,7 @@ fun ReposTab(onRepo: (Repo) -> Unit, onNewRepo: () -> Unit) {
         fab = {
             androidx.compose.material3.ExtendedFloatingActionButton(
                 onClick = onNewRepo,
-                icon = { Icon(androidx.compose.material.icons.Icons.Filled.Add, null) },
+                icon = { Icon(androidx.compose.material.icons.Icons.Filled.Add, "New") },
                 text = { Text("New") },
             )
         },
@@ -199,8 +201,16 @@ fun StarsTab(onRepo: (Repo) -> Unit) {
 }
 
 @Composable
-fun InboxTab(onRepo: (owner: String, name: String) -> Unit) {
+fun InboxTab(
+    onRepo: (owner: String, name: String) -> Unit,
+    onIssue: (owner: String, name: String, number: Int) -> Unit,
+    onCommit: (owner: String, name: String, sha: String) -> Unit,
+    onRelease: (owner: String, name: String, id: Long) -> Unit,
+) {
     val gh = LocalGitHub.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Opened here: their dot goes at once, without reloading the list and losing your place.
+    var opened by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val scope = rememberCoroutineScope()
     var reload by rememberSaveable { mutableIntStateOf(0) }
     var showAll by rememberSaveable { mutableStateOf(false) }
@@ -214,7 +224,15 @@ fun InboxTab(onRepo: (owner: String, name: String) -> Unit) {
     TabScaffold(
         "Inbox", { reload++ },
         actions = {
-            IconButton(onClick = { scope.launch { runCatching { gh.markAllRead() }; reload++ } }) {
+            IconButton(onClick = { 
+                scope.launch {
+                    try { gh.markAllRead(); reload++ }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) {
+                        android.widget.Toast.makeText(context, "Couldn't mark all as read. ${com.adishura.octavia.data.friendly(e)}", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }) {
                 Icon(painterResource(R.drawable.ic_done_all), "Mark all as read")
             }
         },
@@ -230,7 +248,7 @@ fun InboxTab(onRepo: (owner: String, name: String) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = CircleShape,
-                        color = if (n.unread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        color = if (n.unread && n.id !in opened) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                         modifier = Modifier.padding(start = 10.dp).size(8.dp),
                     ) {}
                     Column(Modifier.weight(1f)) {
@@ -239,8 +257,17 @@ fun InboxTab(onRepo: (owner: String, name: String) -> Unit) {
                             subtitle = "${n.repository.fullName} · ${n.subject.type} · ${n.reason.replace('_', ' ')} · ${ago(n.updatedAt)}",
                             leading = { Avatar(n.repository.owner.avatarUrl, 36) },
                             onClick = {
-                                scope.launch { runCatching { gh.markRead(n.id) } }
-                                onRepo(n.repository.owner.login, n.repository.name)
+                                if (n.unread) scope.launch {
+                                    runCatching { gh.markRead(n.id) }.onSuccess { opened = ArrayList(opened + n.id) }
+                                }
+                                val owner = n.repository.owner.login
+                                val name = n.repository.name
+                                when (val to = inboxTarget(n.subject.url)) {
+                                    is InboxTarget.Conversation -> onIssue(owner, name, to.number)
+                                    is InboxTarget.OneCommit -> onCommit(owner, name, to.sha)
+                                    is InboxTarget.OneRelease -> onRelease(owner, name, to.id)
+                                    InboxTarget.Repository -> onRepo(owner, name)
+                                }
                             },
                         )
                     }

@@ -73,7 +73,9 @@ private fun FollowButton(login: String) {
     val gh = LocalGitHub.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val me = rememberLoad("me") { gh.me() }
-    if ((me as? com.adishura.octavia.ui.components.Load.Done)?.value?.login.equals(login, ignoreCase = true)) return
+    // Wait until it's known who is signed in, so your own page never offers to follow yourself.
+    val myLogin = (me as? com.adishura.octavia.ui.components.Load.Done)?.value?.login ?: return
+    if (myLogin.equals(login, ignoreCase = true)) return
     var reload by rememberSaveable { mutableIntStateOf(0) }
     val state = rememberLoad("isFollowing", login, reload) { gh.isFollowing(login) }
     var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }

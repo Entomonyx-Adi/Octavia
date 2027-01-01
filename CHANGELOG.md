@@ -1,6 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
+  <a href="#rc-xvi--nautilus">RC XVI</a> ·
   <a href="#rc-xv--sepia">RC XV</a> ·
   <a href="#rc-xiv--ink">RC XIV</a> ·
   <a href="#rc-xiii--tide">RC XIII</a> ·
@@ -22,6 +23,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
+| RC XVI | Nautilus | 1 Jan 2027 | Private images and files, inbox links, 13 fixes |
 | RC XV | Sepia | 1 Jan 2027 | Confirm major actions, redesigned Settings, About page |
 | RC XIV | Ink | 30 Dec 2026 | New tentacle icon |
 | RC XIII | Tide | 30 Dec 2026 | Fingerprint or face lock, spacing, clearer connection errors |
@@ -37,6 +39,32 @@
 | RC III | Pulse | 7 Dec 2026 | Tap-to-replay contribution animation |
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
+
+## RC XVI · Nautilus
+
+*1 January 2027*
+
+**Changed**
+- **Octavia's logo** keeps its own indigo colours on the sign-in, lock and About screens and the side rail, instead of following the wallpaper.
+- **Release files** are saved by Octavia to this device, with a small bar that shows progress and can cancel. Android 10 and newer save to Downloads; older versions ask where. No storage permission needed.
+
+**Fixed**
+- **Inbox opens the right page**: tapping a notification opens its issue, pull request, commit or release instead of the repository. Its unread dot goes at once. Discussions and workflow runs still open the repository.
+- **Files of private releases and drafts** can be saved. They used to open in the browser, which showed "Not found" unless you were signed in there too.
+- **Images in private repositories** now show in READMEs, Markdown files, release notes and issues, including pictures pasted into issues and comments.
+- **Back during an upload** no longer hides the progress sheet and leaves the screen stuck.
+- **Retry on the file page** now works, and images that fail to load get a message and a Retry button.
+- **Mark all as read** says so when it doesn't work.
+- **Links between files** in READMEs and Markdown files open the file's page on GitHub instead of its raw text.
+- **Open on GitHub** works for files and branches with spaces, # or other special characters in their name.
+- **Portrait photos** no longer turn sideways as the cover photo.
+- **Your own page** no longer briefly offers Follow.
+- **Crash on repeated items**: Home, folders, commits and release files now skip an item GitHub sends twice, as long lists already did.
+- **Screen readers** now name the New, Upload, Copy, Attach files and Draft release buttons.
+
+**Security**
+- **Signing out** also deletes saved pictures, including ones from private repositories, and stops any file still being saved.
+- The token for images and files goes only to GitHub's API, never to other sites a README links to.
 
 ## RC XV · Sepia
 

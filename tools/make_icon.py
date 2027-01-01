@@ -7,7 +7,6 @@ tilted bands (deep indigo to pale lavender). Outputs, all in app/src/main/res/dr
   ic_launcher_foreground.xml  full-colour tentacle inside the adaptive-icon safe zone
   ic_launcher_monochrome.xml  one colour for Android 13 themed icons (fades from bottom to tips)
   ic_launcher_splash.xml      same art as the foreground, for the splash screen
-  ic_octavia_logo.xml         one-colour logo for inside the app (tinted by the theme)
 Needs: pip install shapely
 """
 import math, os
@@ -117,7 +116,6 @@ files = {
     'ic_launcher_foreground.xml': vector(colour_art(m_icon, s_icon)),
     'ic_launcher_splash.xml': vector(colour_art(m_icon, s_icon), 200),
     'ic_launcher_monochrome.xml': vector(mono_art(m_icon)),
-    'ic_octavia_logo.xml': vector(mono_art(m_logo), 96),
 }
 for name, text in files.items():
     open(os.path.join(out, name), 'w').write(text)

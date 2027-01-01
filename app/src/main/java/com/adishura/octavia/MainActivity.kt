@@ -1,5 +1,9 @@
 package com.adishura.octavia
 
+import com.adishura.octavia.ui.components.DownloadPill
+import com.adishura.octavia.data.Downloads
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
@@ -94,6 +98,18 @@ class MainActivity : ComponentActivity() {
     /** Set once the UI exists; removes the token and the lock. */
     private var signOut: () -> Unit = {}
 
+    /** Forgets saved pages and pictures, so the next person can't see private ones. */
+    @OptIn(coil.annotation.ExperimentalCoilApi::class)
+    private fun clearSaved() {
+        Downloads.cancelAll()
+        Http.clearCache()
+        val images = coil.Coil.imageLoader(this)
+        images.memoryCache?.clear()
+        Thread { runCatching { images.diskCache?.clear() } }.start()
+        // README and issue pictures have a store of their own.
+        runCatching { android.webkit.WebView(this).apply { clearCache(true); destroy() } }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("locked", locked.value)
@@ -169,7 +185,7 @@ class MainActivity : ComponentActivity() {
                     var token by remember { mutableStateOf(store.token) }
                     signOut = {
                         store.token = null; token = null; settings.clearLock(); settings.clearGuard(); settings.removeCover(); locked.value = false
-                        Http.clearCache()
+                        clearSaved()
                     }
                     var expired by remember { mutableStateOf(false) }
                     var crashText by remember { mutableStateOf(crash) }
@@ -184,7 +200,7 @@ class MainActivity : ComponentActivity() {
                                 main.post {
                                     if (token == current) {
                                         // Revoked token: forget saved pages too, like signing out.
-                                        Http.clearCache()
+                                        clearSaved()
                                         store.token = null; token = null; expired = true
                                     }
                                 }
@@ -197,7 +213,14 @@ class MainActivity : ComponentActivity() {
                                     shared = shared.value,
                                     clearShared = { shared.value = emptyList() },
                                 ) { signOut() }
-                                OfflinePill(gh, Modifier.align(Alignment.BottomCenter))
+                                Column(
+                                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    DownloadPill()
+                                    OfflinePill(gh)
+                                }
                             }
                         }
                     }
@@ -233,13 +256,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun OfflinePill(gh: GitHub, modifier: Modifier) {
+private fun OfflinePill(gh: GitHub) {
     val offline by gh.offline.collectAsState()
     AnimatedVisibility(
         visible = offline,
         enter = slideInVertically { it } + fadeIn(),
         exit = slideOutVertically { it } + fadeOut(),
-        modifier = modifier.navigationBarsPadding().padding(bottom = 92.dp),
     ) {
         Surface(
             shape = CircleShape,
@@ -328,6 +350,9 @@ private fun OctaviaNav(
                 onRepo = { repo(it.owner.login, it.name) },
                 onRepoName = ::repo,
                 onUser = ::user,
+                onIssue = { owner, name, n -> nav.navigate("issue/${e(owner)}/${e(name)}/$n") },
+                onCommit = { owner, name, sha -> nav.navigate("commit/${e(owner)}/${e(name)}/${e(sha)}") },
+                onRelease = { owner, name, id -> nav.navigate("release/${e(owner)}/${e(name)}/$id") },
                 onSignOut = onSignOut,
                 onNewRepo = { nav.navigate("newRepo") },
                 onSettings = { nav.navigate("settings") },

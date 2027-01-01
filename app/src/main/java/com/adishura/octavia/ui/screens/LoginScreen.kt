@@ -1,5 +1,6 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.ui.components.OctaviaLogo
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -32,12 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.adishura.octavia.R
 import com.adishura.octavia.data.DeviceCode
 import com.adishura.octavia.data.DeviceLogin
 import androidx.compose.foundation.layout.Row
@@ -83,18 +81,7 @@ fun LoginScreen(expired: Boolean = false, onSignedIn: (String) -> Unit) {
             verticalArrangement = Arrangement.Center,
         ) {
             Spacer(Modifier.size(48.dp))
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(120.dp),
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_octavia_logo),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(8.dp),
-                )
-            }
+            OctaviaLogo(120.dp)
             Spacer(Modifier.size(24.dp))
             Text("Octavia", style = MaterialTheme.typography.displaySmall)
             Text(

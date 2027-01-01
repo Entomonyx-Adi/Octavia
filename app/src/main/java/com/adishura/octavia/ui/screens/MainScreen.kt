@@ -1,5 +1,6 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.ui.components.OctaviaLogo
 import com.adishura.octavia.ui.components.TabSwitch
 import com.adishura.octavia.ui.components.TabIcon
 import androidx.compose.foundation.layout.Box
@@ -7,8 +8,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.ui.unit.dp
@@ -24,7 +23,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -56,6 +54,9 @@ fun MainScreen(
     onRepo: (Repo) -> Unit,
     onRepoName: (owner: String, name: String) -> Unit,
     onUser: (String) -> Unit,
+    onIssue: (owner: String, name: String, number: Int) -> Unit,
+    onCommit: (owner: String, name: String, sha: String) -> Unit,
+    onRelease: (owner: String, name: String, id: Long) -> Unit,
     onSignOut: () -> Unit,
     onNewRepo: () -> Unit = {},
     onSettings: () -> Unit = {},
@@ -68,7 +69,7 @@ fun MainScreen(
                 0 -> HomeTab(onRepo, onSettings, onPeople)
                 1 -> ReposTab(onRepo, onNewRepo)
                 2 -> StarsTab(onRepo)
-                3 -> InboxTab(onRepoName)
+                3 -> InboxTab(onRepoName, onIssue, onCommit, onRelease)
                 4 -> SearchTab(onRepo, onUser)
             }
         }
@@ -78,7 +79,7 @@ fun MainScreen(
             // Tablets and classroom panels: side rail, content beside it.
             Row(Modifier.fillMaxSize()) {
                 NavigationRail(Modifier.fillMaxHeight(), header = {
-                    Icon(painterResource(R.drawable.ic_octavia_logo), null, Modifier.padding(vertical = 12.dp).size(40.dp), tint = MaterialTheme.colorScheme.primary)
+                    OctaviaLogo(40.dp, Modifier.padding(vertical = 12.dp))
                 }) {
                     Spacer(Modifier.weight(1f))
                     tabs.forEachIndexed { i, t ->

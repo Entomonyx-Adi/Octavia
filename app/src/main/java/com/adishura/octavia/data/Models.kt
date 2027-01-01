@@ -71,7 +71,7 @@ data class Notification(
 )
 
 @Serializable
-data class Subject(val title: String, val type: String)
+data class Subject(val title: String, val type: String, val url: String? = null)
 
 @Serializable
 data class SearchResult<T>(
@@ -84,6 +84,7 @@ data class Release(
     @SerialName("tag_name") val tag: String = "",
     val name: String? = null,
     val body: String? = null,
+    @SerialName("body_html") val bodyHtml: String? = null,
     val draft: Boolean = false,
     val prerelease: Boolean = false,
     @SerialName("created_at") val createdAt: String? = null,
@@ -103,7 +104,6 @@ data class Asset(
     val name: String,
     val size: Long = 0,
     @SerialName("download_count") val downloads: Int = 0,
-    @SerialName("browser_download_url") val downloadUrl: String = "",
     /** "sha256:…" when GitHub provides it. */
     val digest: String? = null,
 )
@@ -182,6 +182,7 @@ data class Issue(
     @SerialName("created_at") val createdAt: String = "",
     @SerialName("updated_at") val updatedAt: String = "",
     val body: String? = null,
+    @SerialName("body_html") val bodyHtml: String? = null,
     @SerialName("html_url") val htmlUrl: String = "",
     @SerialName("pull_request") val pullRequest: PullInfo? = null,
     /** Only on items from the pull request list. */
@@ -199,6 +200,7 @@ data class IssueComment(
     val body: String = "",
     @SerialName("created_at") val createdAt: String = "",
     @SerialName("original_author") val originalAuthor: String = "",
+    @SerialName("body_html") val bodyHtml: String? = null,
 ) {
     val who get() = originalAuthor.ifBlank { user?.login ?: "someone" }
 }

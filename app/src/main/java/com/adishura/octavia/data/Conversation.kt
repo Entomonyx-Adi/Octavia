@@ -14,6 +14,24 @@ fun conversationMarkdown(issue: Issue, comments: List<IssueComment>): String = b
 }
 
 /**
+ * The same conversation from the HTML GitHub already made, or null if it didn't send any. Only this HTML
+ * has working addresses for pictures pasted into private repositories. Pure.
+ */
+fun conversationHtml(issue: Issue, comments: List<IssueComment>): String? {
+    if (issue.bodyHtml == null && !issue.body.isNullOrBlank()) return null
+    if (comments.any { it.bodyHtml == null && it.body.isNotBlank() }) return null
+    fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return buildString {
+        append("<p><strong>@").append(esc(issue.who)).append("</strong> opened this on ").append(esc(issue.createdAt.take(10))).append("</p>")
+        append(issue.bodyHtml?.takeIf { it.isNotBlank() } ?: "<p><em>No description.</em></p>")
+        for (c in comments) {
+            append("<hr><p><strong>@").append(esc(c.who)).append("</strong> commented on ").append(esc(c.createdAt.take(10))).append("</p>")
+            append(c.bodyHtml?.takeIf { it.isNotBlank() } ?: "<p><em>Empty comment.</em></p>")
+        }
+    }
+}
+
+/**
  * Background and text colours for a label from its hex colour ("e11d21" or "#e11d21"),
  * with black or white text, whichever reads better. Pure.
  */

@@ -13,7 +13,7 @@ android {
         applicationId = "com.adishura.octavia"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
+        versionCode = 18
         // Tests only: -PapiBase=http://10.0.2.2:8080 points the app at a local fake GitHub.
         val apiBase = (project.findProperty("apiBase") as String?) ?: "https://api.github.com"
         buildConfigField("String", "API_BASE", "\"$apiBase\"")
@@ -25,9 +25,9 @@ android {
         val loginBase = (project.findProperty("loginBase") as String?) ?: "https://github.com"
         buildConfigField("String", "LOGIN_BASE", "\"$loginBase\"")
         manifestPlaceholders["cleartext"] = (apiBase.startsWith("http://") || loginBase.startsWith("http://")).toString()
-        versionName = "RC XV"
+        versionName = "RC XVI"
         // Release name shown in Settings → About. Change with each release.
-        buildConfigField("String", "RELEASE_NAME", "\"Sepia\"")
+        buildConfigField("String", "RELEASE_NAME", "\"Nautilus\"")
         // Only English is shown, so drop the other languages bundled by libraries.
         resourceConfigurations += "en"
     }

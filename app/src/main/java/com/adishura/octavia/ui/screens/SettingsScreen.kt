@@ -1,5 +1,6 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.ui.components.OctaviaLogo
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -538,7 +539,7 @@ private fun AboutLogo() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(painterResource(R.drawable.ic_octavia_logo), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(64.dp))
+        OctaviaLogo(64.dp)
         Spacer(Modifier.size(10.dp))
         Text("Octavia", style = MaterialTheme.typography.headlineSmall)
         Text("Your GitHub, in Material You", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -727,7 +728,7 @@ fun LockScreen(onUnlock: (String) -> UnlockResult, onBiometricOk: () -> Unit, on
     Surface(Modifier.fillMaxSize()) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(24.dp)) {
-                Icon(painterResource(R.drawable.ic_octavia_logo), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
+                OctaviaLogo(72.dp)
                 Text("Octavia is locked", style = MaterialTheme.typography.headlineSmall)
                 Text(
                     message ?: if (auth) "Enter the 6-digit code from your authenticator app" else "Enter your PIN",
@@ -775,7 +776,7 @@ private fun BiometricLockScreen(onOk: () -> Unit, onSignOut: () -> Unit) {
     Surface(Modifier.fillMaxSize()) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(24.dp)) {
-                Icon(painterResource(R.drawable.ic_octavia_logo), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
+                OctaviaLogo(72.dp)
                 Text("Octavia is locked", style = MaterialTheme.typography.headlineSmall)
                 Text(
                     message ?: "Use your fingerprint, face or screen lock",

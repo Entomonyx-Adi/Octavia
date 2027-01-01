@@ -1,5 +1,6 @@
 package com.adishura.octavia.data
 
+import kotlinx.coroutines.ensureActive
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -147,8 +148,8 @@ class GitHub(
         }
     }
 
-    private suspend inline fun <reified T> get(path: String): T {
-        val text = call(path).second
+    private suspend inline fun <reified T> get(path: String, accept: String = "application/vnd.github+json"): T {
+        val text = call(path, accept = accept).second
         return withContext(Dispatchers.Default) { json.decodeFromString(text) }
     }
 
@@ -190,7 +191,12 @@ class GitHub(
 
     suspend fun starred(page: Int): List<Repo> = get("/user/starred?per_page=$PER_PAGE&page=$page")
 
-    suspend fun repo(owner: String, name: String): Repo = get("/repos/${enc(owner)}/${enc(name)}")
+    /** Which repositories are private, by full name; filled as they are opened. */
+    private val privateRepos = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    suspend fun repo(owner: String, name: String): Repo = get<Repo>("/repos/${enc(owner)}/${enc(name)}").also {
+        privateRepos["$owner/$name".lowercase()] = it.private
+    }
 
     suspend fun contents(owner: String, name: String, path: String, ref: String? = null): List<ContentItem> {
         val (code, body) = call(
@@ -200,7 +206,7 @@ class GitHub(
         // A brand-new repository with no commits answers 404 for its root: show it as empty.
         if (code == 404) return emptyList()
         val items: List<ContentItem> = withContext(Dispatchers.Default) { json.decodeFromString(body) }
-        return items.sortedWith(compareBy({ it.type != "dir" }, { it.name.lowercase() }))
+        return items.distinctBy { it.path }.sortedWith(compareBy({ it.type != "dir" }, { it.name.lowercase() }))
     }
 
     /** README rendered to HTML by GitHub; null when the repo has none. */
@@ -269,7 +275,7 @@ class GitHub(
         val head = commits.firstOrNull()?.sha ?: return emptyList()
         val base = lookbackBase(commits) ?: return emptyList()
         val compare: Compare = get("$r/compare/$base...$head")
-        return deletedFiles(compare, base)
+        return deletedFiles(compare, base).distinctBy { it.path }
     }
 
     /**
@@ -382,7 +388,59 @@ class GitHub(
     }
 
     suspend fun release(owner: String, name: String, id: Long): Release =
-        get("/repos/${enc(owner)}/${enc(name)}/releases/$id")
+        get<Release>("/repos/${enc(owner)}/${enc(name)}/releases/$id", FULL).let { r -> r.copy(assets = r.assets.distinctBy { it.id }) }
+
+    /** Address of a release file's bytes. Unlike the browser's link, it also works for private repositories and drafts. */
+    fun assetUrl(owner: String, name: String, id: Long): String =
+        "$base/repos/${enc(owner)}/${enc(name)}/releases/assets/$id"
+
+    /** Writes [url] to [out] piece by piece, so size doesn't matter. Reports bytes done and the total (-1 if unknown). */
+    suspend fun download(url: String, out: java.io.OutputStream, onProgress: (Long, Long) -> Unit) = withContext(Dispatchers.IO) {
+        // GitHub answers with a redirect to its file storage; the token isn't sent along to other servers.
+        Http.client(null).newCall(request(url, "GET", "application/octet-stream", null, null)).await().use { res ->
+            if (!res.isSuccessful) throw GitHubException(
+                res.code,
+                httpErrorMessage(res.code, null, res.header("x-ratelimit-remaining"), res.header("x-ratelimit-reset"), res.header("retry-after")),
+            )
+            val body = res.body ?: throw IOException("Empty reply")
+            val total = body.contentLength()
+            val input = body.byteStream()
+            val buf = ByteArray(64 * 1024)
+            var done = 0L
+            while (true) {
+                coroutineContext.ensureActive()
+                val n = input.read(buf)
+                if (n < 0) break
+                try { out.write(buf, 0, n) } catch (e: IOException) {
+                    throw GitHubException(0, "Your storage may be full.")
+                }
+                done += n
+                onProgress(done, total)
+            }
+        }
+    }
+
+    /**
+     * An image from a private repository on a README, release or issue page, fetched with the token: its type
+     * and bytes. null = public, elsewhere or not found; the page then loads it the usual way. The token only
+     * ever goes to GitHub's API. Blocks; call off the main thread.
+     */
+    fun openImage(url: String, branch: String?): Pair<String, java.io.InputStream>? {
+        val image = repoImage(url, branch) ?: return null
+        val (owner, name) = image.fullName.split('/')
+        val hidden = privateRepos[image.fullName.lowercase()]
+            ?: kotlinx.coroutines.runBlocking { runCatching { repo(owner, name).private }.getOrDefault(false) }
+        if (!hidden) return null
+        val from = "$base/repos/${enc(owner)}/${enc(name)}/contents/${encPath(image.path)}?ref=${enc(image.ref)}"
+        fun ask(cache: CacheControl?) = client.newCall(request(from, "GET", "application/vnd.github.raw+json", null, cache)).execute()
+        val res = try { ask(null) } catch (e: IOException) {
+            // No network: the copy saved last time, if there is one.
+            runCatching { ask(CacheControl.FORCE_CACHE) }.getOrNull() ?: return null
+        }
+        val body = res.body
+        if (!res.isSuccessful || body == null) { res.close(); return null }
+        return imageType(image.path) to body.byteStream()
+    }
 
     private fun releaseJson(tag: String, target: String, title: String, notes: String, draft: Boolean, prerelease: Boolean) =
         buildJsonObject {
@@ -430,7 +488,7 @@ class GitHub(
 
     /** One commit with the files it changed. */
     suspend fun commit(owner: String, name: String, sha: String): Commit =
-        get("/repos/${enc(owner)}/${enc(name)}/commits/${enc(sha)}")
+        get<Commit>("/repos/${enc(owner)}/${enc(name)}/commits/${enc(sha)}").let { c -> c.copy(files = c.files.distinctBy { it.filename }) }
 
     // ---- Issues and pull requests (read-only) ----
     /**
@@ -450,13 +508,13 @@ class GitHub(
     }
 
     suspend fun issue(owner: String, name: String, number: Int): Issue =
-        get("/repos/${enc(owner)}/${enc(name)}/issues/$number")
+        get("/repos/${enc(owner)}/${enc(name)}/issues/$number", FULL)
 
     /** Every comment, 100 per request, up to 1,000. */
     private suspend fun issueComments(owner: String, name: String, number: Int): List<IssueComment> {
         val all = ArrayList<IssueComment>()
         for (page in 1..10) {
-            val part = get<List<IssueComment>>("/repos/${enc(owner)}/${enc(name)}/issues/$number/comments?per_page=100&page=$page")
+            val part = get<List<IssueComment>>("/repos/${enc(owner)}/${enc(name)}/issues/$number/comments?per_page=100&page=$page", FULL)
             all += part
             if (part.size < 100) break
         }
@@ -466,7 +524,8 @@ class GitHub(
     /** The whole conversation as one page: the opening post, then each comment. */
     suspend fun conversationHtml(owner: String, name: String, issue: Issue): String {
         val comments = if (issue.comments > 0) issueComments(owner, name, issue.number) else emptyList()
-        return renderMarkdown(conversationMarkdown(issue, comments), "$owner/$name")
+        return conversationHtml(issue, comments)
+            ?: renderMarkdown(conversationMarkdown(issue, comments), "$owner/$name")
     }
 
     // ---- People ----
@@ -536,6 +595,8 @@ class GitHub(
     }
 
     private companion object {
+        /** Asks for text both as written and as HTML. */
+        const val FULL = "application/vnd.github.full+json"
         val NO_CACHE: CacheControl = CacheControl.Builder().noCache().build()
     }
 }

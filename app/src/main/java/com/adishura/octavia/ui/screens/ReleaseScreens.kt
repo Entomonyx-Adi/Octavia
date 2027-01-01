@@ -1,5 +1,6 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.ui.components.rememberSave
 import com.adishura.octavia.ui.components.GuardPrompt
 import com.adishura.octavia.ui.components.rememberGuard
 import com.adishura.octavia.data.MAX_IMPORTED_TITLE
@@ -167,6 +168,7 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
     var working by remember { mutableStateOf(false) }
     var deleteAsset by remember { mutableStateOf<Asset?>(null) }
     val guard = rememberGuard()
+    val save = rememberSave()
     val pull = rememberPullState()
 
     val uploads: UploadViewModel = viewModel()
@@ -244,8 +246,8 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
                         if (body.isBlank()) {
                             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { EmptyView("No release notes") }
                         } else {
-                            val html = rememberLoad("notes", owner, name, body) { gh.renderMarkdown(body, "$owner/$name") }
-                            LoadView(html) {
+                            val html = rememberLoad("notes", owner, name, body, reload) { rel.bodyHtml ?: gh.renderMarkdown(body, "$owner/$name") }
+                            LoadView(html, { reload++ }) {
                                 HtmlView(it, "https://github.com/$owner/$name/", Modifier.fillMaxSize(), pull)
                             }
                         }
@@ -255,7 +257,7 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
                                 EmptyView(if (canWrite) "No files yet. Tap Attach files to add your APK." else "No files")
                             }
                         } else LazyColumn(Modifier.fillMaxSize()) {
-                            items(rel.assets, key = { it.id }) { a -> AssetRow(a, canWrite, { openUrl(context, a.downloadUrl) }) { deleteAsset = a } }
+                            items(rel.assets, key = { it.id }) { a -> AssetRow(a, canWrite, { save(gh.assetUrl(owner, name, a.id), a.name) }) { deleteAsset = a } }
                             item { Spacer(Modifier.size(88.dp)) }
                         }
                     }
@@ -265,7 +267,7 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
                 Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
                     ExtendedFloatingActionButton(
                         onClick = { pickMenu = true },
-                        icon = { Icon(painterResource(R.drawable.ic_upload), null) },
+                        icon = { Icon(painterResource(R.drawable.ic_upload), "Attach files") },
                         text = { Text("Attach files") },
                     )
                     PickSourceMenu(pickMenu, { pickMenu = false }, picker)
@@ -329,9 +331,9 @@ fun ReleaseScreen(owner: String, name: String, id: Long, onBack: () -> Unit, onE
 }
 
 @Composable
-private fun AssetRow(a: Asset, canDelete: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun AssetRow(a: Asset, canDelete: Boolean, onSave: () -> Unit, onDelete: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Save to this device", onClick = onSave).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(R.drawable.ic_file), null, tint = MaterialTheme.colorScheme.primary)

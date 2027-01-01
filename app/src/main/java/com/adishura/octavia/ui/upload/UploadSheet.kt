@@ -280,7 +280,11 @@ fun UploadSheet(vm: UploadViewModel, onUpload: () -> Unit, onRetry: () -> Unit) 
         skipPartiallyExpanded = true,
         confirmValueChange = { s.phase != Phase.Uploading },
     )
-    ModalBottomSheet(onDismissRequest = vm::dismiss, sheetState = sheet) {
+    ModalBottomSheet(
+        onDismissRequest = vm::dismiss, sheetState = sheet,
+        // Back would hide the sheet while the upload still runs, leaving the screen blocked by nothing visible.
+        properties = androidx.compose.material3.ModalBottomSheetProperties(shouldDismissOnBackPress = s.phase != Phase.Uploading),
+    ) {
         Column(Modifier.padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
             val ready = s.items.count { it.status == ItemStatus.Ready }
             val done = s.items.count { it.status == ItemStatus.Done }

@@ -1,5 +1,13 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.data.rawBase
+import com.adishura.octavia.data.filePage
+import com.adishura.octavia.ui.components.ErrorView
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -68,7 +76,9 @@ fun FileScreen(
     val context = LocalContext.current
     val fileName = path.substringAfterLast('/')
     val ext = fileName.substringAfterLast('.', "").lowercase()
-    val webUrl = "https://github.com/$owner/$name/blob/$branch/$path"
+    val webUrl = filePage(owner, name, branch, path)
+    var reload by rememberSaveable { mutableIntStateOf(0) }
+    val retry = { reload++; Unit }
 
     Scaffold(
         topBar = {
@@ -96,19 +106,20 @@ fun FileScreen(
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             when {
-                ext in IMAGES -> ImageFile(owner, name, branch, path, token, ext == "svg")
+                ext in IMAGES -> ImageFile(owner, name, branch, path, token, ext == "svg", reload, retry)
                 size > MAX_TEXT -> EmptyView("This file is too large to preview.\nOpen it on GitHub instead.")
-                ext in MARKDOWN -> MarkdownFile(owner, name, branch, path)
-                else -> TextFile(owner, name, branch, path)
+                ext in MARKDOWN -> MarkdownFile(owner, name, branch, path, reload, retry)
+                else -> TextFile(owner, name, branch, path, reload, retry)
             }
         }
     }
 }
 
 @Composable
-private fun ImageFile(owner: String, name: String, branch: String, path: String, token: String, svg: Boolean) {
+private fun ImageFile(owner: String, name: String, branch: String, path: String, token: String, svg: Boolean, reload: Int, onRetry: () -> Unit) {
+    var failed by remember(reload) { mutableStateOf(false) }
     val context = LocalContext.current
-    val request = remember(path, branch) {
+    val request = remember(path, branch, reload) {
         ImageRequest.Builder(context)
             .data("https://api.github.com/repos/$owner/$name/contents/${path.split('/').joinToString("/") { android.net.Uri.encode(it) }}?ref=${android.net.Uri.encode(branch)}")
             .addHeader("Authorization", "Bearer $token")
@@ -116,23 +127,26 @@ private fun ImageFile(owner: String, name: String, branch: String, path: String,
             .apply { if (svg) decoderFactory(SvgDecoder.Factory()) }
             .build()
     }
+    if (failed) return ErrorView("This image couldn't be loaded. Check your connection, or open it on GitHub.", onRetry)
     Box(Modifier.fillMaxSize().padding(16.dp), Alignment.Center) {
-        AsyncImage(model = request, contentDescription = path, modifier = Modifier.fillMaxSize())
+        AsyncImage(model = request, contentDescription = path, onError = { failed = true }, modifier = Modifier.fillMaxSize())
     }
 }
 
 @Composable
-private fun MarkdownFile(owner: String, name: String, branch: String, path: String) {
+private fun MarkdownFile(owner: String, name: String, branch: String, path: String, reload: Int, onRetry: () -> Unit) {
     val gh = LocalGitHub.current
-    val html = rememberLoad("markdown", path) {
+    val html = rememberLoad("markdown", path, reload) {
         gh.renderMarkdown(gh.rawFile(owner, name, path, branch), "$owner/$name")
     }
     val dir = path.substringBeforeLast('/', "")
-    LoadView(html) {
+    LoadView(html, onRetry) {
         HtmlView(
             it,
-            baseUrl = "https://raw.githubusercontent.com/$owner/$name/$branch/" + if (dir.isEmpty()) "" else "$dir/",
+            baseUrl = rawBase("$owner/$name", branch, dir),
             modifier = Modifier.fillMaxSize(),
+            repo = "$owner/$name",
+            branch = branch,
         )
     }
 }
@@ -141,20 +155,20 @@ private const val MAX_LINE = 2_000
 private const val MAX_COPY = 400_000
 
 @Composable
-private fun TextFile(owner: String, name: String, branch: String, path: String) {
+private fun TextFile(owner: String, name: String, branch: String, path: String, reload: Int, onRetry: () -> Unit) {
     val gh = LocalGitHub.current
     val context = LocalContext.current
-    val text = rememberLoad("text", path, branch) { gh.rawFile(owner, name, path, branch) }
+    val text = rememberLoad("text", path, branch, reload) { gh.rawFile(owner, name, path, branch) }
     val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    LoadView(text) { content ->
+    LoadView(text, onRetry) { content ->
         if (content.contains('\u0000')) {
             EmptyView("Binary file. Open it on GitHub to download.")
             return@LoadView
         }
         // Split once, off the main thread, and clip very long lines (e.g. minified JS).
-        val lines = rememberLoad("lines", path, content.length) {
+        val lines = rememberLoad("lines", path, reload, content.length) {
             withContext(Dispatchers.Default) {
                 content.removeSuffix("\n").split('\n').map { l ->
                     val t = l.replace("\t", "    ")
@@ -201,7 +215,7 @@ private fun TextFile(owner: String, name: String, branch: String, path: String) 
                     }
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 },
-                icon = { Icon(painterResource(R.drawable.ic_copy), null) },
+                icon = { Icon(painterResource(R.drawable.ic_copy), "Copy") },
                 text = { Text("Copy") },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )

@@ -1,5 +1,6 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.data.rawBase
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -295,7 +296,7 @@ fun RepoScreen(
             if (pages.settledPage == TAB_RELEASES && canUpload) {
                 ExtendedFloatingActionButton(
                     onClick = onNewRelease,
-                    icon = { Icon(Icons.Filled.Add, null) },
+                    icon = { Icon(Icons.Filled.Add, "Draft release") },
                     text = { Text("Draft release") },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
                 )
@@ -304,7 +305,7 @@ fun RepoScreen(
                 Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
                     ExtendedFloatingActionButton(
                         onClick = { if (shared.isNotEmpty()) upload(shared) else pickMenu = true },
-                        icon = { Icon(painterResource(R.drawable.ic_upload), null) },
+                        icon = { Icon(painterResource(R.drawable.ic_upload), if (shared.isNotEmpty()) "Upload here" else "Upload") },
                         text = { Text(if (shared.isNotEmpty()) "Upload here" else "Upload") },
                     )
                     PickSourceMenu(pickMenu, { pickMenu = false }, picker)
@@ -410,7 +411,9 @@ private fun ReadmeTab(repo: Repo, branch: String, html: Load<String?>, pull: Pul
             }
         } else HtmlView(
             it,
-            baseUrl = "https://raw.githubusercontent.com/${repo.fullName}/$branch/",
+            baseUrl = rawBase(repo.fullName, branch),
+            repo = repo.fullName,
+            branch = branch,
             modifier = Modifier.fillMaxSize(),
             pull = pull,
         )

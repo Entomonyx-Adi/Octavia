@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Entomonyx-Adi/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20XV-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC XV"></a>
+  <a href="https://github.com/Entomonyx-Adi/Octavia/releases/latest"><img src="https://img.shields.io/badge/release-RC%20XVI-7C8CFF?style=flat-square&labelColor=1B1B1F" alt="Release RC XVI"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-AAB6FF?style=flat-square&labelColor=1B1B1F&logo=android&logoColor=white" alt="Android 8.0 or newer">
   <img src="https://img.shields.io/badge/Material-You-C59BFF?style=flat-square&labelColor=1B1B1F&logo=materialdesign&logoColor=white" alt="Material You">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-A0A0A8?style=flat-square&labelColor=1B1B1F" alt="Apache 2.0 licence"></a>
@@ -56,9 +56,9 @@ It was built from scratch in Kotlin with stability first: it keeps working offli
 | Home | Profile, follower counts, live contribution chart, recently updated repos |
 | Repos | All your repositories, filtered by Public, Private or Forks; create a new one |
 | Stars | Everything you have starred |
-| Inbox | Notifications, Unread or All, mark all as read |
+| Inbox | Notifications, Unread or All, mark all as read; tap one to open its issue, pull request, commit or release |
 | Search | Repositories and people |
-| Repository | README, file browser, releases, upload files, pull to refresh, star or unstar, open on GitHub |
+| Repository | README, file browser, releases, save release files, upload files, pull to refresh, star or unstar, open on GitHub |
 | Release | Notes, attached files with SHA-256, attach files, edit, publish or delete |
 | Repository settings | Description, website, topics, rename, visibility, archive, delete |
 | File viewer | Code with line numbers, Markdown, images and SVG, copy |
@@ -321,6 +321,7 @@ Keep a private backup of the keystore and its password: without them, existing i
 
 | Release | Title | Date |
 |:--|:--|:--|
+| RC XVI | Nautilus | 1 Jan 2027 |
 | RC XV | Sepia | 1 Jan 2027 |
 | RC XIV | Ink | 30 Dec 2026 |
 | RC XIII | Tide | 30 Dec 2026 |

@@ -381,4 +381,47 @@ class OctaviaTest {
         assertEquals("No expiry date" to false, expiryText(null, day, india))
         assertEquals("Expires someday" to false, expiryText("someday", day, india))
     }
+
+    // ---- RC XVI
+    @Test fun specialCharactersInAddresses() {
+        assertEquals("https://github.com/me/app/blob/fix/a%23b/docs/C%23%20notes%2B1%25.md", filePage("me", "app", "fix/a#b", "docs/C# notes+1%.md"))
+        assertEquals("https://raw.githubusercontent.com/me/app/main/my%20docs/", rawBase("me/app", "main", "my docs"))
+    }
+
+    @Test fun relativeLinksOpenThePage() {
+        assertEquals("https://github.com/me/app/blob/main/docs/b.md#top", pageLink("https://raw.githubusercontent.com/me/app/main/docs/b.md#top", "me/app", "main"))
+        assertEquals("https://example.com/x", pageLink("https://example.com/x", "me/app", "main"))
+        assertEquals("https://raw.githubusercontent.com/you/b/main/i.sh", pageLink("https://raw.githubusercontent.com/you/b/main/i.sh", "me/app", "main"))
+    }
+
+    @Test fun imagesInRepositories() {
+        assertEquals(RepoImage("me/app", "main", "my art/a.png"), repoImage("https://raw.githubusercontent.com/me/app/main/my%20art/a.png?x=1", "main"))
+        assertEquals(RepoImage("me/app", "feat/x", "a.png"), repoImage("https://raw.githubusercontent.com/me/app/feat/x/a.png", "feat/x"))
+        assertEquals(RepoImage("me/app", "main", "a+b.png"), repoImage("https://github.com/me/app/blob/main/a+b.png?raw=true", null))
+        assertEquals(RepoImage("me/app", "main", "a.png"), repoImage("https://raw.githubusercontent.com/me/app/refs/heads/main/a.png", "main"))
+        for (u in listOf("https://img.shields.io/badge/a.png", "https://github.com/me/app/actions/workflows/b.svg", "https://github.com/user-attachments/assets/1", "https://raw.githubusercontent.com.evil.com/me/app/main/a.png", "https://raw.githubusercontent.com/me/app/main"))
+            assertNull(u, repoImage(u, "main"))
+        assertEquals("image/svg+xml", imageType("a/B.SVG"))
+    }
+
+    @Test fun notificationsOpenTheRightPage() {
+        val r = "https://api.github.com/repos/me/app"
+        assertEquals(InboxTarget.Conversation(7), inboxTarget("$r/issues/7"))
+        assertEquals(InboxTarget.Conversation(8), inboxTarget("$r/pulls/8"))
+        assertEquals(InboxTarget.OneCommit("abc"), inboxTarget("$r/commits/abc"))
+        assertEquals(InboxTarget.OneRelease(5_000_000_000), inboxTarget("$r/releases/5000000000"))
+        for (u in listOf(null, "", "$r/discussions/3", "$r/issues/x")) assertEquals(InboxTarget.Repository, inboxTarget(u))
+    }
+
+    @Test fun conversationUsesGitHubsHtml() {
+        val i = Issue(number = 1, user = Owner("a<b"), body = "hi", bodyHtml = "<p>hi</p>", createdAt = "2026-12-01T00:00:00Z")
+        val html = conversationHtml(i, listOf(IssueComment(Owner("c"), "x", "2026-12-02T00:00:00Z", bodyHtml = "<img src=signed>")))!!
+        assertTrue("@a&lt;b" in html && "<p>hi</p>" in html && "<img src=signed>" in html && "2026-12-02" in html)
+        assertNull(conversationHtml(i.copy(bodyHtml = null), emptyList()))
+        assertTrue("No description" in conversationHtml(i.copy(body = null, bodyHtml = null), emptyList())!!)
+    }
+
+    @Test fun photoOrientation() {
+        assertEquals(0 to false, exifTurn(1)); assertEquals(90 to false, exifTurn(6)); assertEquals(270 to false, exifTurn(8)); assertEquals(180 to false, exifTurn(3)); assertEquals(0 to true, exifTurn(2))
+    }
 }

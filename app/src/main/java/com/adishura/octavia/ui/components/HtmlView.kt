@@ -1,5 +1,7 @@
 package com.adishura.octavia.ui.components
 
+import com.adishura.octavia.data.pageLink
+import android.webkit.WebResourceResponse
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -29,10 +31,12 @@ private fun Color.css(): String {
 /**
  * Shows GitHub-rendered HTML (README or any .md file) styled with the current MD3 colours.
  * [baseUrl] makes relative image paths load from raw.githubusercontent.com.
+ * [repo] and [branch] say which repository the page belongs to, so its links open the right pages.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun HtmlView(html: String, baseUrl: String, modifier: Modifier = Modifier, pull: PullState? = null) {
+fun HtmlView(html: String, baseUrl: String, modifier: Modifier = Modifier, pull: PullState? = null, repo: String? = null, branch: String? = null) {
+    val gh = LocalGitHub.current
     val c = MaterialTheme.colorScheme
     // The WebView ignores Compose's zoom, so pass it on as text zoom.
     val zoom = (LocalAppSettings.current.zoom * 100).toInt()
@@ -77,8 +81,17 @@ fun HtmlView(html: String, baseUrl: String, modifier: Modifier = Modifier, pull:
                 settings.loadWithOverviewMode = true
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                        openUrl(ctx, request.url.toString())
+                        val url = request.url.toString()
+                        openUrl(ctx, if (repo != null && branch != null) pageLink(url, repo, branch) else url)
                         return true
+                    }
+
+                    // Images from private repositories need the token, which the page itself never sees.
+                    // Called on a WebView thread, so waiting for the network here is fine.
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                        if (request.isForMainFrame || request.method != "GET") return null
+                        val (type, bytes) = runCatching { gh.openImage(request.url.toString(), branch) }.getOrNull() ?: return null
+                        return WebResourceResponse(type, null, bytes)
                     }
 
                     override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
