@@ -1,6 +1,9 @@
 package com.adishura.octavia.ui.screens
 
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import com.adishura.octavia.ui.components.rememberGuard
 import com.adishura.octavia.ui.components.GuardPrompt
@@ -106,10 +109,14 @@ fun FileScreen(
         deleting = true
         scope.launch {
             try {
-                gh.deleteFile(owner, name, path, branch)
+                // Leaving the page midway must not leave a deleted file in the list, so this part always finishes.
+                withContext(NonCancellable) {
+                    gh.deleteFile(owner, name, path, branch)
+                    RepoEvents.changed()
+                }
+                ensureActive() // already left: going back once more would close the page behind
                 gone = true // nothing left to load while the page slides away
                 onBack()
-                RepoEvents.changed()
                 Toast.makeText(context, "Deleted $fileName", Toast.LENGTH_SHORT).show()
             } catch (e: CancellationException) {
                 throw e

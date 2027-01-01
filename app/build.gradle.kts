@@ -68,7 +68,7 @@ android {
 
     packaging {
         // Build metadata the app never reads at runtime.
-        resources.excludes += listOf("META-INF/*.version", "META-INF/**/*.kotlin_builtins", "kotlin/**", "DebugProbesKt.bin", "META-INF/com.android.tools/**")
+        resources.excludes += listOf("META-INF/*.version", "META-INF/**/*.kotlin_builtins", "kotlin/**", "DebugProbesKt.bin", "kotlin-tooling-metadata.json", "META-INF/com.android.tools/**")
     }
 
     // The dependency list is for Google Play; Octavia is installed directly, so leave it out.

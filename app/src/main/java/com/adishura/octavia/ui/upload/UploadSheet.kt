@@ -216,7 +216,10 @@ class UploadViewModel : ViewModel() {
                             }
                             upload(gh, app.contentResolver, target, item, s.message) { sent, total ->
                                 Transfers.progress(id, sent, total)
-                                if (total > 0) status(i, ItemStatus.Uploading((sent.toFloat() / total).coerceAtMost(1f)))
+                                // A late report must not bring a finished file back to "uploading".
+                                if (total > 0 && watched()) setItem(i) {
+                                    if (it.status is ItemStatus.Uploading) it.copy(status = ItemStatus.Uploading((sent.toFloat() / total).coerceAtMost(1f))) else it
+                                }
                             }
                             done++
                             Transfers.finish(id)

@@ -16,8 +16,6 @@
 # Let R8 inline and merge across classes, and pack renamed classes together.
 -allowaccessmodification
 -repackageclasses
-# Several optimisation passes: more dead code found, smaller and faster.
--optimizationpasses 5
 
 # Debug and verbose logs are removed from release builds entirely.
 -assumenosideeffects class android.util.Log {
