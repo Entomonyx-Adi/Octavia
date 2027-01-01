@@ -27,7 +27,7 @@ android {
         manifestPlaceholders["cleartext"] = (apiBase.startsWith("http://") || loginBase.startsWith("http://")).toString()
         versionName = "RC XV"
         // Release name shown in Settings → About. Change with each release.
-        buildConfigField("String", "RELEASE_NAME", "\"Anchor\"")
+        buildConfigField("String", "RELEASE_NAME", "\"Harbour\"")
         // Only English is shown, so drop the other languages bundled by libraries.
         resourceConfigurations += "en"
     }

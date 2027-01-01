@@ -1,7 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
-  <a href="#rc-xv--anchor">RC XV</a> ·
+  <a href="#rc-xv--harbour">RC XV</a> ·
   <a href="#rc-xiv--ink">RC XIV</a> ·
   <a href="#rc-xiii--tide">RC XIII</a> ·
   <a href="#rc-xii--current">RC XII</a> ·
@@ -22,7 +22,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
-| RC XV | Anchor | 1 Jan 2027 | Confirm major actions, redesigned Settings, About page |
+| RC XV | Harbour | 1 Jan 2027 | Confirm major actions, redesigned Settings, About page |
 | RC XIV | Ink | 30 Dec 2026 | New tentacle icon |
 | RC XIII | Tide | 30 Dec 2026 | Fingerprint or face lock, spacing, clearer connection errors |
 | RC XII | Current | 29 Dec 2026 | Commits, branches, issues and pull requests, swipeable tabs |
@@ -38,7 +38,7 @@
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
 
-## RC XV · Anchor
+## RC XV · Harbour
 
 *1 January 2027*
 
