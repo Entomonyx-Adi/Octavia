@@ -1,5 +1,11 @@
 package com.adishura.octavia.ui.screens
 
+import com.adishura.octavia.ui.upload.attachFiles
+import com.adishura.octavia.data.MAX_ASSET_BYTES
+import com.adishura.octavia.data.describe
+import com.adishura.octavia.data.LocalFile
+import androidx.compose.material3.FilledTonalButton
+import android.widget.Toast
 import com.adishura.octavia.ui.components.rememberSave
 import com.adishura.octavia.ui.components.GuardPrompt
 import com.adishura.octavia.ui.components.rememberGuard
@@ -60,6 +66,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -363,6 +370,12 @@ private fun AssetRow(a: Asset, canDelete: Boolean, onSave: () -> Unit, onDelete:
 
 // ---------------------------------------------------------------- draft editor
 
+/** Keeps the picked files through rotation. */
+private val FILES_SAVER = androidx.compose.runtime.saveable.listSaver<List<LocalFile>, String>(
+    save = { l -> l.flatMap { listOf(it.uri.toString(), it.name, it.size.toString()) } },
+    restore = { l -> l.chunked(3).map { (u, n, s) -> LocalFile(Uri.parse(u), n, s.toLong()) } },
+)
+
 @Composable
 fun ReleaseEditScreen(
     owner: String,
@@ -388,6 +401,18 @@ fun ReleaseEditScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var confirmPublish by remember { mutableStateOf(false) }
     var tagTouched by remember { mutableStateOf(false) }
+    var files by rememberSaveable(stateSaver = FILES_SAVER) { mutableStateOf(emptyList<LocalFile>()) }
+    var pickMenu by remember { mutableStateOf(false) }
+    val attached = (existing as? Load.Done)?.value?.assets.orEmpty().map { it.name }
+    val picker = rememberPickSource { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            val picked = withContext(Dispatchers.IO) { uris.map { context.contentResolver.describe(it) } }
+            val (fits, tooBig) = picked.partition { it.size <= MAX_ASSET_BYTES }
+            // A release can't hold two files with the same name: the one picked last counts.
+            files = (files + fits).reversed().distinctBy { it.name }.reversed()
+            if (tooBig.isNotEmpty()) Toast.makeText(context, "Larger than 1 GB: ${tooBig.joinToString { it.name }}", Toast.LENGTH_LONG).show()
+        }
+    }
 
     // Fill the form once: from the release being edited, or the repository's default branch.
     LaunchedEffect(repo, existing) {
@@ -426,8 +451,14 @@ fun ReleaseEditScreen(
         scope.launch {
             try {
                 val t = tag.trim(); val tg = target.trim().ifBlank { (repo as? Load.Done)?.value?.defaultBranch ?: "main" }
-                val r = if (id == null) gh.createRelease(owner, name, t, tg, title.trim(), notes, draft, pre)
-                else gh.updateRelease(owner, name, id, t, tg, title.trim(), notes, draft, pre)
+                // With files, it goes public only once they are all attached.
+                val publishAfter = wasDraft && !draft && files.isNotEmpty()
+                val r = if (id == null) gh.createRelease(owner, name, t, tg, title.trim(), notes, draft || publishAfter, pre)
+                else gh.updateRelease(owner, name, id, t, tg, title.trim(), notes, draft || publishAfter, pre)
+                if (files.isNotEmpty()) attachFiles(
+                    gh, context, Target.ReleaseAssets(owner, name, r.title, r.uploadUrl, r.assets.associate { it.name to it.id }), files,
+                    publish = if (publishAfter) ({ gh.publishRelease(owner, name, r.id) }) else null,
+                )
                 ReleaseEvents.changed()
                 onSaved(r.id, id == null)
             } catch (e: Exception) {
@@ -487,6 +518,29 @@ fun ReleaseEditScreen(
                     Text("Import notes from .md file")
                 }
             }
+            Box {
+                FilledTonalButton(onClick = { pickMenu = true }, enabled = !saving) {
+                    Icon(painterResource(R.drawable.ic_upload), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Attach files")
+                }
+                PickSourceMenu(pickMenu, { pickMenu = false }, picker)
+            }
+            files.forEach { f ->
+                key(f.name) { Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_file), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(f.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val note = listOfNotNull(
+                            f.size.takeIf { it >= 0 }?.let { size(it) },
+                            if (f.name in attached) "Replaces the existing file" else null,
+                        ).joinToString("  ·  ")
+                        if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(enabled = !saving, onClick = { files = files - f }) { Icon(Icons.Filled.Close, "Remove ${f.name}") }
+                } }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 16.dp)) {
                     Text("Pre-release", style = MaterialTheme.typography.bodyLarge)
@@ -496,8 +550,10 @@ fun ReleaseEditScreen(
             }
             Spacer(Modifier.size(4.dp))
             Text(
-                if (wasDraft) "Save as a draft first to attach your files, then publish from the release page."
-                else "This release is published. Saving updates it straight away.",
+                listOfNotNull(
+                    if (wasDraft) "A draft stays private until you publish it." else "This release is published. Saving updates it straight away.",
+                    if (files.isNotEmpty()) "Files upload after you save or publish. Keep Octavia open until they finish." else null,
+                ).joinToString(" "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -516,7 +572,13 @@ fun ReleaseEditScreen(
     if (confirmPublish) AlertDialog(
         onDismissRequest = { confirmPublish = false },
         title = { Text("Publish now?") },
-        text = { Text("This creates the tag ${tag.trim()} and makes the release public. To attach files first, tap Save draft instead.") },
+        text = {
+            val first = when (files.size) { 0 -> ""; 1 -> "${files[0].name} uploads first. Then "; else -> "Your ${files.size} files upload first. Then " }
+            Text(
+                (if (first.isEmpty()) "This" else "${first}this") + " creates the tag ${tag.trim()} and makes the release public." +
+                    if (files.isEmpty()) "" else " If a file fails, it stays a draft.",
+            )
+        },
         confirmButton = { TextButton(onClick = { confirmPublish = false; save(draft = false) }) { Text("Publish") } },
         dismissButton = { TextButton(onClick = { confirmPublish = false }) { Text("Cancel") } },
     )

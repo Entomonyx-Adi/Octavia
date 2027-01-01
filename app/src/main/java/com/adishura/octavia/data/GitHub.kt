@@ -485,6 +485,12 @@ class GitHub(
                 body = releaseJson(tag, target, title, notes, draft, prerelease)).second,
         )
 
+    /** Makes a draft public and touches nothing else, so notes edited meanwhile are kept. */
+    suspend fun publishRelease(owner: String, name: String, id: Long) {
+        val body = buildJsonObject { put("draft", false) }.toString().toRequestBody(jsonType)
+        call("/repos/${enc(owner)}/${enc(name)}/releases/$id", method = "PATCH", body = body)
+    }
+
     suspend fun deleteRelease(owner: String, name: String, id: Long) {
         call("/repos/${enc(owner)}/${enc(name)}/releases/$id", method = "DELETE")
     }

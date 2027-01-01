@@ -96,9 +96,9 @@ Before anything is sent you see the folder, branch and commit message, and a war
 <summary><b>Publishing a release</b></summary>
 
 1. Open a repository → **Releases** → **Draft release**.
-2. Enter the tag (for example `RC-VI`), title and notes, or tap **Import notes from .md file**. Tap **Save draft**.
-3. On the draft's page, open **Files** → **Attach files** and add your APK (up to 1 GB each).
-4. Tap **⋮ → Publish**. GitHub creates the tag and the release goes live.
+2. Enter the tag (for example `RC-VI`), title and notes, or tap **Import notes from .md file**.
+3. Tap **Attach files** and add your photos, documents or APK (up to 1 GB each). They upload after you save or publish; you can also add them later under **Files** on the release page.
+4. Tap **Publish**. The files upload first, then GitHub creates the tag and the release goes live. Or tap **Save draft** and publish later with **⋮ → Publish** on its page.
 
 Each attached file shows its size, download count and SHA-256 checksum.
 

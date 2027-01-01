@@ -108,6 +108,147 @@ private val oneAtATime = Mutex()
 private var nextRun = 1
 
 /**
+ * Uploads the ready [items] outside any screen, so Octavia can be used meanwhile. The Progress page shows them.
+ * [onEnd] always runs, with the number of failed files. [showResult] returns true when a screen shows the result;
+ * otherwise a message does. [publish] runs once every file is up; if one fails, the release stays a draft.
+ */
+private fun runUploads(
+    gh: GitHub, app: Context, target: Target, items: List<UploadItem>, message: String, recheck: Boolean,
+    onStatus: (Int, ItemStatus) -> Unit = { _, _ -> },
+    onEnd: (Int) -> Unit = {},
+    showResult: () -> Boolean = { false },
+    publish: (suspend () -> Unit)? = null,
+): Job {
+    var ids = emptyMap<Int, Int>()
+    val started = uploadScope.launch(start = CoroutineStart.LAZY) {
+        var done = 0
+        var failed = 0
+        try {
+            // One file at a time: GitHub refuses two commits to a branch at once.
+            oneAtATime.withLock {
+                for ((i, id) in ids) {
+                    var item = items[i]
+                    onStatus(i, ItemStatus.Uploading(0f))
+                    Transfers.begin(id)
+                    try {
+                        // The earlier failure may have been the lookup, or come after GitHub saved the file.
+                        if (recheck && target is Target.Folder) {
+                            val info = gh.pathInfo(target.owner, target.repo, target.branch, repoPath(target.dir, item.file.name))
+                            item = item.copy(existingSha = info?.takeIf { it.first == "file" }?.second)
+                        }
+                        upload(gh, app.contentResolver, target, item, message) { sent, total ->
+                            Transfers.progress(id, sent, total)
+                            if (total > 0) onStatus(i, ItemStatus.Uploading((sent.toFloat() / total).coerceAtMost(1f)))
+                        }
+                        done++
+                        Transfers.finish(id)
+                        onStatus(i, ItemStatus.Done)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        failed++
+                        Transfers.finish(id, friendly(e))
+                        onStatus(i, ItemStatus.Failed(friendly(e)))
+                    }
+                }
+            }
+        } finally {
+            onEnd(failed)
+        }
+        if (showResult()) return@launch
+        val release = (target as? Target.ReleaseAssets)?.releaseName
+        val text = when {
+            publish != null && failed > 0 -> "$release wasn't published because $failed of ${ids.size} files failed. It's saved as a draft."
+            publish != null -> try {
+                publish()
+                "Published $release"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "The files are attached, but $release wasn't published. ${friendly(e)}"
+            }
+            failed > 0 -> "$done uploaded, $failed failed. Open Progress on Home to see why."
+            done == 1 -> "Uploaded ${items[ids.keys.first()].file.name}"
+            else -> "Uploaded $done files to ${target.repo}"
+        }
+        if (target is Target.ReleaseAssets) ReleaseEvents.changed() else if (done > 0) RepoEvents.changed()
+        Toast.makeText(app, text, Toast.LENGTH_LONG).show()
+    }
+    val place = when (target) {
+        is Target.Folder -> "${target.repo} / ${target.dir.ifBlank { "(root)" }} · ${target.branch}"
+        is Target.ReleaseAssets -> "${target.repo} · release ${target.releaseName}"
+    }
+    val ready = items.indices.filter { items[it].status == ItemStatus.Ready }
+    // Added last to first, because the Progress page shows the newest on top.
+    val added = ready.reversed().associateWith { i ->
+        Transfers.add(Transfers.Kind.Upload, items[i].file.name, place, items[i].file.size) { started.cancel() }
+    }
+    ids = ready.associateWith { added.getValue(it) }
+    started.start()
+    return started
+}
+
+/** Attaches [files] to a saved release in the background; then [publish], if given. */
+fun attachFiles(gh: GitHub, context: Context, target: Target.ReleaseAssets, files: List<LocalFile>, publish: (suspend () -> Unit)?) {
+    val items = files.map { UploadItem(it, target.existing[it.name]?.toString(), ItemStatus.Ready) }
+    runUploads(gh, context.applicationContext, target, items, message = "", recheck = false, publish = publish)
+}
+
+private suspend fun upload(
+    gh: GitHub, resolver: ContentResolver, t: Target, item: UploadItem, message: String, progress: (Long, Long) -> Unit,
+) = when (t) {
+    is Target.Folder -> gh.uploadFile(
+        resolver, item.file, t.owner, t.repo, t.branch,
+        repoPath(t.dir, item.file.name),
+        message = message.ifBlank { "Add ${item.file.name}" },
+        sha = item.existingSha,
+        onProgress = progress,
+    )
+    is Target.ReleaseAssets -> uploadAsset(gh, resolver, t, item, progress)
+}
+
+private suspend fun uploadAsset(
+    gh: GitHub,
+    resolver: ContentResolver,
+    t: Target.ReleaseAssets,
+    item: UploadItem,
+    progress: (Long, Long) -> Unit,
+) = withContext(Dispatchers.IO) {
+    // The uploads server needs the exact length; if Android doesn't know it, copy to a temp file first.
+    var temp: java.io.File? = null
+    try {
+        val length: Long
+        val open: () -> java.io.InputStream
+        if (item.file.size >= 0) {
+            length = item.file.size
+            open = { resolver.openInputStream(item.file.uri) ?: throw java.io.IOException("Couldn't open the file") }
+        } else {
+            val f = java.io.File.createTempFile("asset", null)
+            temp = f
+            resolver.openInputStream(item.file.uri)?.use { ins -> f.outputStream().use { ins.copyTo(it) } }
+                ?: throw java.io.IOException("Couldn't open the file")
+            if (f.length() > MAX_ASSET_BYTES) throw java.io.IOException("File is larger than 1 GB")
+            length = f.length()
+            open = { f.inputStream() }
+        }
+        val type = resolver.getType(item.file.uri) ?: "application/octet-stream"
+        val oldId = item.existingSha?.toLongOrNull()
+        if (oldId == null) {
+            gh.uploadAsset(t.uploadUrl, item.file.name, StreamingRawBody(open, length, type, progress))
+        } else {
+            // Replacing: GitHub refuses two files with the same name. Upload under a temporary
+            // name first, so the old file is only removed once the new one is safely on GitHub.
+            val temp = "${item.file.name}.uploading"
+            val uploaded = gh.uploadAsset(t.uploadUrl, temp, StreamingRawBody(open, length, type, progress))
+            gh.deleteAsset(t.owner, t.repo, oldId, ignoreMissing = true)
+            gh.renameAsset(t.owner, t.repo, uploaded.id, item.file.name)
+        }
+    } finally {
+        temp?.delete()
+    }
+}
+
+/**
  * What the upload sheet shows, kept through rotation.
  * Files go one by one, each as its own commit; a failure never touches the others.
  */
@@ -183,137 +324,30 @@ class UploadViewModel : ViewModel() {
         launchRun(gh, context.applicationContext, recheck = true)
     }
 
-    /**
-     * Uploads the ready files outside this screen, so the sheet can be hidden and Octavia used meanwhile.
-     * While the sheet still shows this run it follows along; otherwise only the Progress page does.
-     */
+    /** The sheet follows along while it shows this run; once hidden, only the Progress page does. */
     private fun launchRun(gh: GitHub, app: Context, recheck: Boolean) {
+        val target = _state.value.target ?: return
         val run = nextRun++
         _state.update { it.copy(phase = Phase.Uploading, run = run) }
         val s = _state.value
-        val target = s.target ?: return
         val drop = dropPermissions
         dropPermissions = null // the run lets go of it
         fun watched() = !cleared && _state.value.run == run
-        fun status(i: Int, st: ItemStatus) { if (watched()) setItem(i) { it.copy(status = st) } }
-
-        var ids = emptyMap<Int, Int>()
-        val started = uploadScope.launch(start = CoroutineStart.LAZY) {
-            var done = 0
-            var failed = 0
-            try {
-                // One file at a time: GitHub refuses two commits to a branch at once.
-                oneAtATime.withLock {
-                    for ((i, id) in ids) {
-                        var item = s.items[i]
-                        status(i, ItemStatus.Uploading(0f))
-                        Transfers.begin(id)
-                        try {
-                            // The earlier failure may have been the lookup, or come after GitHub saved the file.
-                            if (recheck && target is Target.Folder) {
-                                val info = gh.pathInfo(target.owner, target.repo, target.branch, repoPath(target.dir, item.file.name))
-                                item = item.copy(existingSha = info?.takeIf { it.first == "file" }?.second)
-                            }
-                            upload(gh, app.contentResolver, target, item, s.message) { sent, total ->
-                                Transfers.progress(id, sent, total)
-                                // A late report must not bring a finished file back to "uploading".
-                                if (total > 0 && watched()) setItem(i) {
-                                    if (it.status is ItemStatus.Uploading) it.copy(status = ItemStatus.Uploading((sent.toFloat() / total).coerceAtMost(1f))) else it
-                                }
-                            }
-                            done++
-                            Transfers.finish(id)
-                            status(i, ItemStatus.Done)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            failed++
-                            Transfers.finish(id, friendly(e))
-                            status(i, ItemStatus.Failed(friendly(e)))
-                        }
-                    }
+        job = runUploads(
+            gh, app, target, s.items, s.message, recheck,
+            onStatus = { i, status ->
+                // A late report must not bring a finished file back to "uploading".
+                if (watched()) setItem(i) {
+                    val late = status is ItemStatus.Uploading && it.status != ItemStatus.Ready && it.status !is ItemStatus.Uploading
+                    if (late) it else it.copy(status = status)
                 }
-            } finally {
+            },
+            onEnd = { failed ->
                 // Kept for "Retry failed".
                 if (failed > 0 && watched()) dropPermissions = drop else runCatching { drop?.release() }
-            }
-            if (watched()) _state.update { it.copy(phase = Phase.Finished) }
-            else {
-                if (done > 0) { if (target is Target.ReleaseAssets) ReleaseEvents.changed() else RepoEvents.changed() }
-                val text = when {
-                    failed > 0 -> "$done uploaded, $failed failed. Open Progress on Home to see why."
-                    done == 1 -> "Uploaded ${s.items[ids.keys.first()].file.name}"
-                    else -> "Uploaded $done files to ${target.repo}"
-                }
-                Toast.makeText(app, text, Toast.LENGTH_LONG).show()
-            }
-        }
-        val place = when (target) {
-            is Target.Folder -> "${target.repo} / ${target.dir.ifBlank { "(root)" }} · ${target.branch}"
-            is Target.ReleaseAssets -> "${target.repo} · release ${target.releaseName}"
-        }
-        val ready = s.items.indices.filter { s.items[it].status == ItemStatus.Ready }
-        // Added last to first, because the Progress page shows the newest on top.
-        val added = ready.reversed().associateWith { i ->
-            Transfers.add(Transfers.Kind.Upload, s.items[i].file.name, place, s.items[i].file.size) { started.cancel() }
-        }
-        ids = ready.associateWith { added.getValue(it) }
-        job = started
-        started.start()
-    }
-
-    private suspend fun upload(
-        gh: GitHub, resolver: ContentResolver, t: Target, item: UploadItem, message: String, progress: (Long, Long) -> Unit,
-    ) = when (t) {
-        is Target.Folder -> gh.uploadFile(
-            resolver, item.file, t.owner, t.repo, t.branch,
-            repoPath(t.dir, item.file.name),
-            message = message.ifBlank { "Add ${item.file.name}" },
-            sha = item.existingSha,
-            onProgress = progress,
+            },
+            showResult = { watched().also { w -> if (w) _state.update { it.copy(phase = Phase.Finished) } } },
         )
-        is Target.ReleaseAssets -> uploadAsset(gh, resolver, t, item, progress)
-    }
-
-    private suspend fun uploadAsset(
-        gh: GitHub,
-        resolver: ContentResolver,
-        t: Target.ReleaseAssets,
-        item: UploadItem,
-        progress: (Long, Long) -> Unit,
-    ) = withContext(Dispatchers.IO) {
-        // The uploads server needs the exact length; if Android doesn't know it, copy to a temp file first.
-        var temp: java.io.File? = null
-        try {
-            val length: Long
-            val open: () -> java.io.InputStream
-            if (item.file.size >= 0) {
-                length = item.file.size
-                open = { resolver.openInputStream(item.file.uri) ?: throw java.io.IOException("Couldn't open the file") }
-            } else {
-                val f = java.io.File.createTempFile("asset", null)
-                temp = f
-                resolver.openInputStream(item.file.uri)?.use { ins -> f.outputStream().use { ins.copyTo(it) } }
-                    ?: throw java.io.IOException("Couldn't open the file")
-                if (f.length() > MAX_ASSET_BYTES) throw java.io.IOException("File is larger than 1 GB")
-                length = f.length()
-                open = { f.inputStream() }
-            }
-            val type = resolver.getType(item.file.uri) ?: "application/octet-stream"
-            val oldId = item.existingSha?.toLongOrNull()
-            if (oldId == null) {
-                gh.uploadAsset(t.uploadUrl, item.file.name, StreamingRawBody(open, length, type, progress))
-            } else {
-                // Replacing: GitHub refuses two files with the same name. Upload under a temporary
-                // name first, so the old file is only removed once the new one is safely on GitHub.
-                val temp = "${item.file.name}.uploading"
-                val uploaded = gh.uploadAsset(t.uploadUrl, temp, StreamingRawBody(open, length, type, progress))
-                gh.deleteAsset(t.owner, t.repo, oldId, ignoreMissing = true)
-                gh.renameAsset(t.owner, t.repo, uploaded.id, item.file.name)
-            }
-        } finally {
-            temp?.delete()
-        }
     }
 
     /** Closes the sheet. A running upload carries on and shows on the Progress page. */
