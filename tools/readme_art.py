@@ -223,7 +223,7 @@ banner = page(f'''<div class="grid-bg"></div>
     <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:38px;width:760px">
       {"".join(f'<div style="display:flex;align-items:center;gap:10px;padding:13px 22px;border-radius:30px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);font-size:21px">{ic(i,22,ACC)}{t}</div>' for i,t in [("palette","Material You"),("grid","Live chart"),("upload","Upload files"),("tag","Releases"),("cloud_off","Offline mode")])}
     </div></div>
-  <div class="mono" style="position:absolute;left:96px;bottom:54px;letter-spacing:5px;font-size:17px;color:#8E8EA0">RC XVI · NAUTILUS · OPEN SOURCE · APACHE 2.0</div>
+  <div class="mono" style="position:absolute;left:96px;bottom:54px;letter-spacing:5px;font-size:17px;color:#8E8EA0">RC XVII · MESONIX · OPEN SOURCE · APACHE 2.0</div>
   <div style="position:absolute;right:300px;top:96px;transform:scale(.92);transform-origin:top right;opacity:.96">{repo_screen()}</div>
   <div style="position:absolute;right:40px;top:150px;transform:scale(.92);transform-origin:top right">{home_screen()}</div>
 ''', 1774, 886)

@@ -382,7 +382,7 @@ class OctaviaTest {
         assertEquals("Expires someday" to false, expiryText("someday", day, india))
     }
 
-    // ---- RC XVI
+    // ---- RC XVII
     @Test fun specialCharactersInAddresses() {
         assertEquals("https://github.com/me/app/blob/fix/a%23b/docs/C%23%20notes%2B1%25.md", filePage("me", "app", "fix/a#b", "docs/C# notes+1%.md"))
         assertEquals("https://raw.githubusercontent.com/me/app/main/my%20docs/", rawBase("me/app", "main", "my docs"))

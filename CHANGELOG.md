@@ -1,7 +1,7 @@
 <h1 align="center">Octavia Changelog</h1>
 
 <p align="center">
-  <a href="#rc-xvi--nautilus">RC XVI</a> ·
+  <a href="#rc-xvii--mesonix">RC XVII</a> ·
   <a href="#rc-xv--sepia">RC XV</a> ·
   <a href="#rc-xiv--ink">RC XIV</a> ·
   <a href="#rc-xiii--tide">RC XIII</a> ·
@@ -23,7 +23,7 @@
 
 | Release | Title | Date | Focus |
 |---|---|---|---|
-| RC XVI | Nautilus | 1 Jan 2027 | Progress page, private images and files, 13 fixes |
+| RC XVII | Mesonix | 1 Jan 2027 | Progress page, private images and files, 13 fixes |
 | RC XV | Sepia | 1 Jan 2027 | Confirm major actions, redesigned Settings, About page |
 | RC XIV | Ink | 30 Dec 2026 | New tentacle icon |
 | RC XIII | Tide | 30 Dec 2026 | Fingerprint or face lock, spacing, clearer connection errors |
@@ -40,9 +40,11 @@
 | RC II | Bastion | 7 Dec 2026 | Crash reports, offline mode, paging, encrypted token |
 | RC I | Genesis | 7 Dec 2026 | Material You GitHub client |
 
-## RC XVI · Nautilus
+## RC XVII · Mesonix
 
 *1 January 2027*
+
+RC XVI was never published; its changes are part of this release.
 
 **Added**
 - **Progress**: a button with up and down arrows beside Settings on Home leads to **Uploads** and **Downloads**: cards with a progress bar, speed, time left and any error for every file, and the same switch as Search to change sides. A ring shows on the button while something runs.
