@@ -262,6 +262,24 @@ class GitHub(
         call("/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}", method = "PUT", body = body, slow = true)
     }
 
+    /** Deletes one file as one commit. It can be brought back from Deleted files. */
+    suspend fun deleteFile(owner: String, name: String, path: String, branch: String) {
+        val file = path.substringAfterLast('/')
+        val (type, sha) = pathInfo(owner, name, branch, path)
+            ?: throw GitHubException(404, "$file is already gone from $branch.")
+        if (type == "dir" || sha.isEmpty()) throw GitHubException(422, "Only files can be deleted here.")
+        val body = buildJsonObject {
+            put("message", "Delete $path"); put("branch", branch); put("sha", sha)
+        }.toString().toRequestBody(jsonType)
+        try {
+            call("/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}", method = "DELETE", body = body)
+        } catch (e: GitHubException) {
+            // Someone pushed in between: nothing was deleted, so trying again is safe.
+            if (e.code == 409) throw GitHubException(409, "The branch changed while deleting, so nothing was deleted. Try again.")
+            throw e
+        }
+    }
+
     // ---- Deleted files ----
     /** Files deleted from [branch] in its last [DELETED_LOOKBACK] commits. Two requests. */
     suspend fun deletedFiles(owner: String, name: String, branch: String): List<DeletedFile> {

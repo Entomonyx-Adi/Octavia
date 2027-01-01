@@ -139,8 +139,14 @@ fun RepoScreen(
     val (repo, repoBusy) = rememberLoad("repo", owner, name, reload, repoVersion) { gh.repo(owner, name) }.keepingLast()
     val branch = pickedBranch ?: (repo as? Load.Done)?.value?.defaultBranch
     // Keyed by the picked branch (null = default branch, which GitHub uses when no ref is sent).
-    val (readme, readmeBusy) = rememberLoad("readme", owner, name, pickedBranch, reload) { gh.readmeHtml(owner, name, pickedBranch) }.keepingLast()
-    val (files, filesBusy) = rememberLoad("files", owner, name, path, pickedBranch, reload, repoVersion) { gh.contents(owner, name, path, pickedBranch) }.keepingLast()
+    val (readme, readmeBusy) = rememberLoad("readme", owner, name, pickedBranch, reload, repoVersion) { gh.readmeHtml(owner, name, pickedBranch) }.keepingLast()
+    val (files, filesBusy) = rememberLoad("files", owner, name, path, pickedBranch, reload, repoVersion) {
+        try { gh.contents(owner, name, path, pickedBranch) }
+        catch (e: com.adishura.octavia.data.GitHubException) {
+            // Git keeps no empty folders: deleting a folder's last file removes the folder too.
+            if (e.code == 404 && path.isNotEmpty() && repoVersion > 0) emptyList() else throw e
+        }
+    }.keepingLast()
     val releaseVersion by ReleaseEvents.version.collectAsState()
     val releasePager = rememberPager<Release>("releases", owner, name, reload, releaseVersion, key = { it.id }) { gh.releases(owner, name, it) }
     val latestRelease = rememberLoad("latestRelease", owner, name, reload, releaseVersion) { gh.latestReleaseId(owner, name) }
@@ -277,7 +283,7 @@ fun RepoScreen(
                                     if (shared.isNotEmpty() && loaded != null && !canUpload) ShareBanner(-1)
                                     FilesTab(r, b, { pickedBranch = it; path = "" }, files, path, { path = it }, { reload++ }) { onFile(r, it, b) }
                                 }
-                                TAB_COMMITS -> CommitsTab(r, b, reload, { pickedBranch = it; path = "" }) { onCommit(it.sha) }
+                                TAB_COMMITS -> CommitsTab(r, b, reload + repoVersion, { pickedBranch = it; path = "" }) { onCommit(it.sha) }
                                 TAB_ISSUES -> IssuesTab(r, reload) { onIssue(it.number) }
                                 else -> {
                                     val rs by releasePager.state.collectAsState()

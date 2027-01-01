@@ -246,7 +246,7 @@ fun SettingsScreen(onBack: () -> Unit, onSignOut: () -> Unit) {
                     }
                 }
                 SectionDivider()
-                Section(OctaviaIcons.Shield, "Confirm major actions", "Asked before renaming, archiving, changing visibility of or deleting a repository, and deleting releases or their files.") {
+                Section(OctaviaIcons.Shield, "Confirm major actions", "Asked before renaming, archiving, changing visibility of or deleting a repository, and deleting files, releases or their files.") {
                     LockRow(OctaviaIcons.LockOpen, "Off", null, settings.guardMethod == GuardMethod.OFF) { chooseGuard(GuardMethod.OFF) }
                     LockRow(
                         OctaviaIcons.Dialpad, "Authenticator code", "Aegis, Stratum, 2FAS or any 2FA app",

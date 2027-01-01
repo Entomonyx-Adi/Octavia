@@ -128,6 +128,7 @@ Tested target: Android 13 interactive panels (for example Z-7500). Works anywher
 | Edit details | Repository **⋮ → Settings → Details**: description, website, topics |
 | Rename, visibility, archive | Repository **⋮ → Settings**, each with a confirm step |
 | Delete | **Settings → Danger zone**: type the full name to confirm. Needs a token with `delete_repo`; archive is offered first. |
+| Delete a file | Open the file and tap **Delete**. It becomes a new commit and can be restored. |
 | Restore a deleted file | Repository **⋮ → Deleted files**: files deleted in the last 50 commits. Tap one to put it back as a new commit. |
 | Forks | Repository **⋮ → Forks** lists everyone who forked it, newest first. |
 | Commits | Repository **Commits** tab: newest first. Tap one for its message and changed files. |
@@ -146,7 +147,7 @@ Turn it on in **Settings → Security → Confirm major actions**. It is off by 
 
 | Topic | Details |
 |:--|:--|
-| Asks before | Renaming, archiving, changing visibility of or deleting a repository, and deleting a release or one of its files |
+| Asks before | Renaming, archiving, changing visibility of or deleting a repository, and deleting a file, a release or one of its files |
 | Methods | Authenticator code (Aegis, Stratum, 2FAS or any 2FA app), fingerprint or face (Android 11+), or both |
 | Linking | Tap **Open in authenticator app**, or scan the QR code from another device. An Octavia entry you already have is reused. |
 | Backup codes | 8 one-time codes, shown once. Keep them somewhere other than your phone. |

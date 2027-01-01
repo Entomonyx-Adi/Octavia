@@ -46,6 +46,7 @@
 
 **Added**
 - **Save any file**: a download button on every file page saves the file to this device, including images and files too large to preview.
+- **Delete files**: a delete button on the file page, in repositories you can write to. It becomes a new commit, can be undone from **Deleted files**, and asks for Confirm major actions when that is on.
 
 **Changed**
 - **Octavia's logo** keeps its own indigo colours on the sign-in, lock and About screens and the side rail, instead of following the wallpaper.

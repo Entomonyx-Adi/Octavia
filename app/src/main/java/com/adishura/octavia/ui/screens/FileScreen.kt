@@ -1,5 +1,16 @@
 package com.adishura.octavia.ui.screens
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import com.adishura.octavia.ui.components.rememberGuard
+import com.adishura.octavia.ui.components.GuardPrompt
+import com.adishura.octavia.data.friendly
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Delete
 import com.adishura.octavia.data.rawBase
 import com.adishura.octavia.data.filePage
 import com.adishura.octavia.ui.components.ErrorView
@@ -82,6 +93,33 @@ fun FileScreen(
     val webUrl = filePage(owner, name, branch, path)
     var reload by rememberSaveable { mutableIntStateOf(0) }
     val retry = { reload++; Unit }
+    val scope = rememberCoroutineScope()
+    val repo = (rememberLoad("repo", owner, name) { gh.repo(owner, name) } as? Load.Done)?.value
+    val canWrite = repo?.permissions?.push == true && !repo.archived
+    val guard = rememberGuard()
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var gone by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun delete() {
+        deleting = true
+        scope.launch {
+            try {
+                gh.deleteFile(owner, name, path, branch)
+                gone = true // nothing left to load while the page slides away
+                onBack()
+                RepoEvents.changed()
+                Toast.makeText(context, "Deleted $fileName", Toast.LENGTH_SHORT).show()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = friendly(e)
+            } finally {
+                deleting = false
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -103,6 +141,9 @@ fun FileScreen(
                     IconButton(onClick = { save(gh.fileUrl(owner, name, path, branch), fileName) }) {
                         Icon(painterResource(R.drawable.ic_download), "Save to this device")
                     }
+                    if (canWrite) IconButton(enabled = !deleting, onClick = { confirm = true }) {
+                        Icon(Icons.Filled.Delete, "Delete")
+                    }
                     IconButton(onClick = { openUrl(context, webUrl) }) {
                         Icon(painterResource(R.drawable.ic_open_in_new), "Open on GitHub")
                     }
@@ -112,12 +153,35 @@ fun FileScreen(
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             when {
+                gone -> Unit
                 ext in IMAGES -> ImageFile(owner, name, branch, path, token, ext == "svg", reload, retry)
                 size > MAX_TEXT -> EmptyView("This file is too large to preview.\nSave it to this device with the button above.")
                 ext in MARKDOWN -> MarkdownFile(owner, name, branch, path, reload, retry)
                 else -> TextFile(owner, name, branch, path, reload, retry)
             }
+            if (deleting) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
+    }
+
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Delete $fileName?") },
+        text = { Text("It's removed from $branch on GitHub as a new commit. You can bring it back from the repository's Deleted files. Copies saved on this device stay.") },
+        confirmButton = {
+            TextButton(onClick = { confirm = false; guard.confirm("Delete $fileName") { delete() } }) {
+                Text("Delete", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+    )
+    GuardPrompt(guard)
+    error?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { error = null },
+            title = { Text("That didn't work") },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } },
+        )
     }
 }
 
