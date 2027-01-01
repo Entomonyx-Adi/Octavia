@@ -45,7 +45,7 @@
 *1 January 2027*
 
 **Added**
-- **Progress**: a button with up and down arrows beside Settings on Home leads to **Uploads** and **Downloads**, each on its own page with a progress bar, speed, time left and any error for every file. A ring shows on the button while something runs.
+- **Progress**: a button with up and down arrows beside Settings on Home leads to **Uploads** and **Downloads**: cards with a progress bar, speed, time left and any error for every file, and the same switch as Search to change sides. A ring shows on the button while something runs.
 - **Uploads carry on** when you hide their sheet, so you can keep using Octavia. Keep the app open until they finish.
 - **Save any file**: a download button on every file page saves the file to this device, including images and files too large to preview.
 - **Delete files**: a delete button on the file page, in repositories you can write to. It becomes a new commit, can be undone from **Deleted files**, and asks for Confirm major actions when that is on.

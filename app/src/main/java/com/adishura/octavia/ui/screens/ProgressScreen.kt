@@ -1,7 +1,17 @@
 package com.adishura.octavia.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import com.adishura.octavia.ui.components.transferIcon
+import com.adishura.octavia.ui.components.Tag
+import com.adishura.octavia.ui.components.PillSwitch
+import com.adishura.octavia.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -49,107 +59,157 @@ fun timeLeft(seconds: Long): String = when {
     else -> "${seconds / 3600} h ${seconds % 3600 / 60} min left"
 }
 
-/** All uploads or all downloads since Octavia was opened: speed and progress of each. */
+/** Uploads and downloads since Octavia was opened, laid out like Search: a switch on top, cards below. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProgressScreen(kind: Transfers.Kind, onBack: () -> Unit) {
+fun ProgressScreen(start: Transfers.Kind, onBack: () -> Unit) {
     val all by Transfers.items.collectAsState()
-    val items = all.filter { it.kind == kind }
-    val active = items.filter { it.active }
+    var kind by rememberSaveable { mutableStateOf(start) }
     Scaffold(
         topBar = {
             TopBar(
-                title = { Text(transferTitle(kind)) },
+                title = { Text("Progress") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-                actions = {
-                    if (items.size > active.size) TextButton(onClick = { Transfers.clearFinished(kind) }) { Text("Clear finished") }
-                },
             )
         },
     ) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad).readable()) {
-            if (items.isEmpty()) EmptyView(
-                if (kind == Transfers.Kind.Upload) "Nothing uploaded yet.\nFiles you upload show here until Octavia closes."
-                else "Nothing downloaded yet.\nFiles you save to this device show here until Octavia closes.",
-            ) else LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (active.size > 1) item(key = "total") { Total(active) }
-                items(items, key = { it.id }) { TransferCard(it) }
-            }
+        Column(Modifier.fillMaxSize().padding(pad).readable()) {
+            PillSwitch(
+                Transfers.Kind.entries.map { k ->
+                    val running = all.count { it.kind == k && it.active }
+                    transferTitle(k) + (if (running > 0) " · $running" else "") to painterResource(transferIcon(k))
+                },
+                kind.ordinal, { kind = Transfers.Kind.entries[it] }, Modifier.fillMaxWidth().padding(16.dp),
+            )
+            // Each side keeps its own place in the list.
+            key(kind) { TransferList(kind, all.filter { it.kind == kind }) }
         }
     }
 }
 
+@Composable
+private fun TransferList(kind: Transfers.Kind, items: List<Transfers.Item>) {
+    val (active, finished) = items.partition { it.active }
+    if (items.isEmpty()) return EmptyView(
+        if (kind == Transfers.Kind.Upload) "Nothing uploaded yet.\nFiles you upload show here until Octavia closes."
+        else "Nothing downloaded yet.\nFiles you save to this device show here until Octavia closes.",
+    )
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        if (active.size > 1) item(key = "total") { Total(active) }
+        items(active, key = { it.id }) { TransferCard(it, Modifier.animateItem()) }
+        if (finished.isNotEmpty()) item(key = "finished") {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Finished", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = { Transfers.clearFinished(kind) }) { Text("Clear") }
+            }
+        }
+        items(finished, key = { it.id }) { TransferCard(it, Modifier.animateItem()) }
+    }
+}
+
+/** Everything running on this side together, in the colour of the switch's highlight. */
 @Composable
 private fun Total(active: List<Transfers.Item>) {
     val c = MaterialTheme.colorScheme
     Card(
-        colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
-        shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = c.secondaryContainer, contentColor = c.onSecondaryContainer),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
-        Column(Modifier.padding(20.dp)) {
-            Text("${size(active.sumOf { it.speed })}/s", style = MaterialTheme.typography.headlineMedium)
+        Column(Modifier.padding(16.dp)) {
             val p = transferProgress(active)
-            Text("${active.size} files" + (if (p != null) " · ${(p * 100).toInt()}%" else ""), style = MaterialTheme.typography.bodyMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${size(active.sumOf { it.speed })}/s", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                Text("${active.size} files" + (if (p != null) " · ${(p * 100).toInt()}%" else ""), style = MaterialTheme.typography.labelLarge)
+            }
             Spacer(Modifier.size(12.dp))
-            Bar(p)
+            Bar(p, track = c.surface)
         }
     }
 }
 
+/** Built like a repository card: where it goes, the name, then small facts at the bottom. */
 @Composable
-private fun TransferCard(item: Transfers.Item) {
+private fun TransferCard(item: Transfers.Item, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    val failed = item.state == State.Failed
-    Card(
-        colors = CardDefaults.cardColors(containerColor = c.surfaceContainer),
-        shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth(),
-    ) {
+    val upload = item.kind == Transfers.Kind.Upload
+    ElevatedCard(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TransferBadge(item.kind, error = failed)
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(item.place, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                TransferBadge(item.kind, size = 22.dp, error = item.state == State.Failed)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    item.place, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(8.dp))
+                Tag(
+                    when (item.state) {
+                        State.Waiting -> "Waiting"
+                        State.Running -> item.progress?.let { "${(it * 100).toInt()}%" } ?: "Running"
+                        State.Finishing -> "Saving on GitHub"
+                        State.Done -> if (upload) "Uploaded" else "Saved"
+                        State.Failed -> "Failed"
+                    },
+                )
+            }
+            Spacer(Modifier.size(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(item.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // Stopping an upload midway could leave it unclear whether GitHub saved it, so only downloads have this.
-                if (item.active && item.kind == Transfers.Kind.Download) IconButton(onClick = { Transfers.cancel(item.id) }) {
-                    Icon(Icons.Filled.Close, "Cancel ${item.name}")
+                if (item.active && !upload) IconButton(onClick = { Transfers.cancel(item.id) }) {
+                    Icon(Icons.Filled.Close, "Cancel ${item.name}", tint = c.onSurfaceVariant)
                 }
             }
-            Spacer(Modifier.size(12.dp))
             if (item.active) {
-                when (item.state) {
-                    State.Waiting -> Bar(0f)
-                    State.Finishing -> Bar(null)
-                    else -> Bar(item.progress)
-                }
-                Spacer(Modifier.size(8.dp))
+                Spacer(Modifier.size(10.dp))
+                Bar(if (item.state == State.Waiting) 0f else item.progress.takeIf { item.state == State.Running })
             }
-            val p = item.progress
-            val (left, right) = when (item.state) {
-                State.Waiting -> "Waiting…" to (if (item.total > 0) size(item.total) else "")
-                State.Running -> (size(item.done) + (if (p != null) " of ${size(item.total)} · ${(p * 100).toInt()}%" else "")) to
-                    ("${size(item.speed)}/s" + (item.secondsLeft?.let { " · ${timeLeft(it)}" } ?: ""))
-                State.Finishing -> "Saving on GitHub…" to size(item.total)
-                State.Done -> ((if (item.kind == Transfers.Kind.Upload) "Uploaded" else "Saved") + " · ${size(item.done)}") to "${size(item.average)}/s average"
-                State.Failed -> (item.error ?: "Failed") to ""
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(left, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = if (failed) c.error else c.onSurfaceVariant)
-                if (right.isNotEmpty()) Text(right, style = MaterialTheme.typography.labelLarge, color = if (item.state == State.Running) c.primary else c.onSurfaceVariant)
+            if (item.state == State.Failed) {
+                Spacer(Modifier.size(4.dp))
+                Text(item.error ?: "It didn't work", style = MaterialTheme.typography.bodyMedium, color = c.error)
+            } else {
+                Spacer(Modifier.size(10.dp))
+                Facts(item)
             }
         }
+    }
+}
+
+/** Size, speed and time left in one line, like a repository's stars and forks. */
+@Composable
+private fun Facts(item: Transfers.Item) = Row(verticalAlignment = Alignment.CenterVertically) {
+    val style = MaterialTheme.typography.labelMedium
+    val running = item.state == State.Running
+    val amount = when {
+        running && item.total > 0 -> "${size(item.done)} of ${size(item.total)}"
+        running || item.total <= 0 -> if (item.done > 0) size(item.done) else "Size unknown"
+        else -> size(item.total)
+    }
+    Text(amount, style = style, maxLines = 1)
+    val speed = when (item.state) {
+        State.Running -> "${size(item.speed)}/s"
+        State.Done -> "${size(item.average)}/s average"
+        else -> null
+    }
+    if (speed != null) {
+        Spacer(Modifier.width(16.dp))
+        Icon(painterResource(R.drawable.ic_speed), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(4.dp))
+        Text(speed, style = style, maxLines = 1)
+    }
+    item.secondsLeft?.let {
+        Spacer(Modifier.width(12.dp).weight(1f))
+        Text(timeLeft(it), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
 /** null runs without an end, for when the size isn't known. */
 @Composable
-private fun Bar(progress: Float?) {
-    if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-    else LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+private fun Bar(progress: Float?, track: Color = MaterialTheme.colorScheme.secondaryContainer) {
+    if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = track)
+    else {
+        // Glides between updates instead of jumping.
+        val shown by animateFloatAsState(progress, label = "progress")
+        LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth(), trackColor = track)
+    }
 }

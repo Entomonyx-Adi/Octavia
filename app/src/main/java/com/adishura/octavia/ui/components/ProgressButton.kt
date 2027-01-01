@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.adishura.octavia.R
 import com.adishura.octavia.data.Transfers
@@ -48,13 +49,13 @@ fun transferProgress(items: List<Transfers.Item>): Float? =
     else (items.sumOf { it.done }.toDouble() / items.sumOf { it.total }).toFloat().coerceIn(0f, 1f)
 
 @Composable
-fun TransferBadge(kind: Transfers.Kind, modifier: Modifier = Modifier, error: Boolean = false) {
+fun TransferBadge(kind: Transfers.Kind, modifier: Modifier = Modifier, size: Dp = 40.dp, error: Boolean = false) {
     val c = MaterialTheme.colorScheme
     Surface(
-        shape = CircleShape, modifier = modifier.size(40.dp),
+        shape = CircleShape, modifier = modifier.size(size),
         color = if (error) c.errorContainer else c.secondaryContainer,
         contentColor = if (error) c.onErrorContainer else c.onSecondaryContainer,
-    ) { Box(contentAlignment = Alignment.Center) { Icon(painterResource(transferIcon(kind)), null) } }
+    ) { Box(contentAlignment = Alignment.Center) { Icon(painterResource(transferIcon(kind)), null, Modifier.size(size * 0.6f)) } }
 }
 
 /** Up and down arrows with a ring while anything runs. Opens a menu leading to Uploads and Downloads. */

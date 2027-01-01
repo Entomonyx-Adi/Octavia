@@ -2,14 +2,6 @@ package com.adishura.octavia.ui.screens
 
 import com.adishura.octavia.data.inboxTarget
 import com.adishura.octavia.data.InboxTarget
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.background
 import com.adishura.octavia.data.MAX_QUERY
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +62,9 @@ import com.adishura.octavia.ui.components.ListRow
 import com.adishura.octavia.ui.components.Load
 import com.adishura.octavia.ui.components.LoadView
 import com.adishura.octavia.ui.components.LocalGitHub
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import com.adishura.octavia.ui.components.OctaviaIcons
+import com.adishura.octavia.ui.components.PillSwitch
 import com.adishura.octavia.ui.components.ProgressButton
 import com.adishura.octavia.ui.components.RepoCard
 import com.adishura.octavia.ui.components.ago
@@ -307,7 +302,10 @@ fun SearchTab(onRepo: (Repo) -> Unit, onUser: (String) -> Unit) {
                 keyboardActions = KeyboardActions(onSearch = { query = text.trim() }),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
-            SearchModeSwitch(mode, { mode = it }, Modifier.fillMaxWidth().padding(16.dp))
+            PillSwitch(
+                listOf("Repositories" to painterResource(R.drawable.ic_repo), "People" to rememberVectorPainter(OctaviaIcons.People)),
+                mode, { mode = it }, Modifier.fillMaxWidth().padding(16.dp),
+            )
             when {
                 query.isBlank() -> EmptyView("Type something and press search")
                 mode == 0 -> RepoResults(query, reload, onRepo)
@@ -342,64 +340,6 @@ private fun UserResults(query: String, reload: Int, onUser: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), state = list) {
         pagedItems(state, pager, { it.login }, "No people found") { u ->
             ListRow(u.login, u.type, leading = { Avatar(u.avatarUrl, 40) }) { onUser(u.login) }
-        }
-    }
-}
-
-/**
- * Repositories / People: one pill with a tinted highlight that slides to the chosen side.
- * Icons and labels only, no check marks or dividers.
- */
-@Composable
-private fun SearchModeSwitch(mode: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val options = listOf(
-        "Repositories" to androidx.compose.ui.res.painterResource(com.adishura.octavia.R.drawable.ic_repo),
-        "People" to androidx.compose.ui.graphics.vector.rememberVectorPainter(com.adishura.octavia.ui.components.OctaviaIcons.People),
-    )
-    val slide by androidx.compose.animation.core.animateFloatAsState(
-        mode.toFloat(),
-        androidx.compose.animation.core.spring(dampingRatio = 0.75f, stiffness = 500f),
-        label = "switch",
-    )
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier
-            .height(52.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(4.dp)
-            .selectableGroup(),
-    ) {
-        val half = maxWidth / 2
-        // The highlight, under the labels.
-        Box(
-            Modifier
-                .offset(x = half * slide)
-                .width(half)
-                .fillMaxHeight()
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.secondaryContainer),
-        )
-        Row(Modifier.fillMaxSize()) {
-            options.forEachIndexed { i, (label, icon) ->
-                val on = mode == i
-                val tint by androidx.compose.animation.animateColorAsState(
-                    if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    label = "tint",
-                )
-                Row(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .selectable(selected = on, role = androidx.compose.ui.semantics.Role.RadioButton) { onChange(i) },
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(label, color = tint, style = MaterialTheme.typography.labelLarge)
-                }
-            }
         }
     }
 }
