@@ -18,7 +18,7 @@
   <a href="#credits">Credits</a>
 </p>
 
-<p align="center"><sub><em>Project dedicated to Lord Vishnu</em></sub></p>
+<p align="center"><sub><em>Project dedicated to My Mother</em></sub></p>
 
 ---
 
