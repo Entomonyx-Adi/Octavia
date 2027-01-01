@@ -58,7 +58,7 @@ It was built from scratch in Kotlin with stability first: it keeps working offli
 | Stars | Everything you have starred |
 | Inbox | Notifications, Unread or All, mark all as read; tap one to open its issue, pull request, commit or release |
 | Search | Repositories and people |
-| Repository | README, file browser, releases, save release files, upload files, pull to refresh, star or unstar, open on GitHub |
+| Repository | README, file browser, releases, save files to your device, upload files, pull to refresh, star or unstar, open on GitHub |
 | Release | Notes, attached files with SHA-256, attach files, edit, publish or delete |
 | Repository settings | Description, website, topics, rename, visibility, archive, delete |
 | File viewer | Code with line numbers, Markdown, images and SVG, copy |

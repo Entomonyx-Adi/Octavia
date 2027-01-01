@@ -394,10 +394,17 @@ class GitHub(
     fun assetUrl(owner: String, name: String, id: Long): String =
         "$base/repos/${enc(owner)}/${enc(name)}/releases/assets/$id"
 
+    /** Address of a file's bytes on [ref]. */
+    fun fileUrl(owner: String, name: String, path: String, ref: String): String =
+        "$base/repos/${enc(owner)}/${enc(name)}/contents/${encPath(path)}?ref=${enc(ref)}"
+
     /** Writes [url] to [out] piece by piece, so size doesn't matter. Reports bytes done and the total (-1 if unknown). */
     suspend fun download(url: String, out: java.io.OutputStream, onProgress: (Long, Long) -> Unit) = withContext(Dispatchers.IO) {
-        // GitHub answers with a redirect to its file storage; the token isn't sent along to other servers.
-        Http.client(null).newCall(request(url, "GET", "application/octet-stream", null, null)).await().use { res ->
+        // Repository files and release files each have their own way of asking for the bytes.
+        val accept = if (url.removePrefix("$base/repos/").split('/').getOrNull(2) == "contents") "application/vnd.github.raw+json"
+        else "application/octet-stream"
+        // For release files GitHub answers with a redirect to its file storage; the token isn't sent along to other servers.
+        Http.client(null).newCall(request(url, "GET", accept, null, null)).await().use { res ->
             if (!res.isSuccessful) throw GitHubException(
                 res.code,
                 httpErrorMessage(res.code, null, res.header("x-ratelimit-remaining"), res.header("x-ratelimit-reset"), res.header("retry-after")),
@@ -431,7 +438,7 @@ class GitHub(
         val hidden = privateRepos[image.fullName.lowercase()]
             ?: kotlinx.coroutines.runBlocking { runCatching { repo(owner, name).private }.getOrDefault(false) }
         if (!hidden) return null
-        val from = "$base/repos/${enc(owner)}/${enc(name)}/contents/${encPath(image.path)}?ref=${enc(image.ref)}"
+        val from = fileUrl(owner, name, image.path, image.ref)
         fun ask(cache: CacheControl?) = client.newCall(request(from, "GET", "application/vnd.github.raw+json", null, cache)).execute()
         val res = try { ask(null) } catch (e: IOException) {
             // No network: the copy saved last time, if there is one.

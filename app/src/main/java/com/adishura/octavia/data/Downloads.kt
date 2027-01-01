@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /**
- * Saves release files from GitHub to this device with the token, so private ones work too. Runs outside any
+ * Saves repository and release files from GitHub to this device with the token, so private ones work too. Runs outside any
  * screen, so moving around Octavia doesn't stop it. Android 10 and newer save straight to Downloads;
  * older versions ask where, which keeps Octavia free of the storage permission.
  */

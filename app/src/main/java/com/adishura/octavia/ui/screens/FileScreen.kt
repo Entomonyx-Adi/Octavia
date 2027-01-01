@@ -56,6 +56,7 @@ import com.adishura.octavia.ui.components.HtmlView
 import com.adishura.octavia.ui.components.LoadView
 import com.adishura.octavia.ui.components.LocalGitHub
 import com.adishura.octavia.ui.components.openUrl
+import com.adishura.octavia.ui.components.rememberSave
 import com.adishura.octavia.ui.components.rememberLoad
 import com.adishura.octavia.ui.components.Load
 
@@ -76,6 +77,8 @@ fun FileScreen(
     val context = LocalContext.current
     val fileName = path.substringAfterLast('/')
     val ext = fileName.substringAfterLast('.', "").lowercase()
+    val gh = LocalGitHub.current
+    val save = rememberSave()
     val webUrl = filePage(owner, name, branch, path)
     var reload by rememberSaveable { mutableIntStateOf(0) }
     val retry = { reload++; Unit }
@@ -97,6 +100,9 @@ fun FileScreen(
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
+                    IconButton(onClick = { save(gh.fileUrl(owner, name, path, branch), fileName) }) {
+                        Icon(painterResource(R.drawable.ic_download), "Save to this device")
+                    }
                     IconButton(onClick = { openUrl(context, webUrl) }) {
                         Icon(painterResource(R.drawable.ic_open_in_new), "Open on GitHub")
                     }
@@ -107,7 +113,7 @@ fun FileScreen(
         Box(Modifier.fillMaxSize().padding(pad)) {
             when {
                 ext in IMAGES -> ImageFile(owner, name, branch, path, token, ext == "svg", reload, retry)
-                size > MAX_TEXT -> EmptyView("This file is too large to preview.\nOpen it on GitHub instead.")
+                size > MAX_TEXT -> EmptyView("This file is too large to preview.\nSave it to this device with the button above.")
                 ext in MARKDOWN -> MarkdownFile(owner, name, branch, path, reload, retry)
                 else -> TextFile(owner, name, branch, path, reload, retry)
             }
@@ -127,7 +133,7 @@ private fun ImageFile(owner: String, name: String, branch: String, path: String,
             .apply { if (svg) decoderFactory(SvgDecoder.Factory()) }
             .build()
     }
-    if (failed) return ErrorView("This image couldn't be loaded. Check your connection, or open it on GitHub.", onRetry)
+    if (failed) return ErrorView("This image couldn't be loaded. Check your connection, or save it to this device with the button above.", onRetry)
     Box(Modifier.fillMaxSize().padding(16.dp), Alignment.Center) {
         AsyncImage(model = request, contentDescription = path, onError = { failed = true }, modifier = Modifier.fillMaxSize())
     }
@@ -164,7 +170,7 @@ private fun TextFile(owner: String, name: String, branch: String, path: String, 
     val density = LocalDensity.current
     LoadView(text, onRetry) { content ->
         if (content.contains('\u0000')) {
-            EmptyView("Binary file. Open it on GitHub to download.")
+            EmptyView("This isn't a text file.\nSave it to this device with the button above.")
             return@LoadView
         }
         // Split once, off the main thread, and clip very long lines (e.g. minified JS).

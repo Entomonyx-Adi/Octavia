@@ -44,6 +44,9 @@
 
 *1 January 2027*
 
+**Added**
+- **Save any file**: a download button on every file page saves the file to this device, including images and files too large to preview.
+
 **Changed**
 - **Octavia's logo** keeps its own indigo colours on the sign-in, lock and About screens and the side rail, instead of following the wallpaper.
 - **Release files** are saved by Octavia to this device, with a small bar that shows progress and can cancel. Android 10 and newer save to Downloads; older versions ask where. No storage permission needed.
