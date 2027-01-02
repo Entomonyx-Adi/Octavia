@@ -211,22 +211,9 @@ def login_screen():
 def page(body, w, h):
     return f'<html><head><style>{CSS}</style></head><body><div class="stage" style="width:{w}px;height:{h}px">{body}</div></body></html>'
 
-# ---------- Banner ----------
-banner = page(f'''<div class="grid-bg"></div>
-  <div style="position:absolute;left:96px;top:150px;width:780px">
-    <div class="mono" style="color:{ACC};letter-spacing:7px;font-size:19px;display:flex;align-items:center;gap:18px">
-      <span style="width:44px;height:2px;background:{ACC}"></span>GITHUB FOR ANDROID</div>
-    <div style="display:flex;align-items:center;gap:26px;margin-top:30px">
-      <div style="width:116px;height:116px;border-radius:50%;background:#000000;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 60px rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.22)">{logo(116)}</div>
-      <div style="font-size:120px;font-weight:800;letter-spacing:-4px;line-height:1;background:linear-gradient(180deg,#FFFFFF,#C9CEF0);-webkit-background-clip:text;color:transparent">Octavia</div></div>
-    <div style="font-size:33px;line-height:1.35;margin-top:34px;color:#D2D2DC"><b style="color:#fff">Your GitHub,</b> in Material You.<br><span style="color:#B5B5C2">Fast, light and built for stability.</span></div>
-    <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:38px;width:760px">
-      {"".join(f'<div style="display:flex;align-items:center;gap:10px;padding:13px 22px;border-radius:30px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);font-size:21px">{ic(i,22,ACC)}{t}</div>' for i,t in [("palette","Material You"),("grid","Live chart"),("upload","Upload files"),("tag","Releases"),("cloud_off","Offline mode")])}
-    </div></div>
-  <div class="mono" style="position:absolute;left:96px;bottom:54px;letter-spacing:5px;font-size:17px;color:#8E8EA0">RC XVII · MESONIX · OPEN SOURCE · APACHE 2.0</div>
-  <div style="position:absolute;right:300px;top:96px;transform:scale(.92);transform-origin:top right;opacity:.96">{repo_screen()}</div>
-  <div style="position:absolute;right:40px;top:150px;transform:scale(.92);transform-origin:top right">{home_screen()}</div>
-''', 1774, 886)
+# ---------- Banner (tools/banner.py) ----------
+from banner import W as BW, H as BH, banner_html
+banner = banner_html(logo)
 
 # ---------- How it works ----------
 def step(n, title, sub, screen):
@@ -269,8 +256,8 @@ features = page(f'''<div style="padding:66px 48px 0">
 
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--no-sandbox"])
-    pg = b.new_page(device_scale_factor=1)
-    for name, html, w, h in [("banner", banner, 1774, 886), ("how-it-works", how, 1800, 1130), ("features", features, 1200, 1300)]:
+    for name, html, w, h in [("banner", banner, BW, BH), ("how-it-works", how, 1800, 1130), ("features", features, 1200, 1300)]:
+        pg = b.new_page(device_scale_factor=1.5 if name == "banner" else 1)  # the banner is shown large
         pg.set_viewport_size({"width": w, "height": h})
         pg.set_content(html)
         pg.wait_for_timeout(300)
